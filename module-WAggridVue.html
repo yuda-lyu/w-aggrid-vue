@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li></ul>
     
 </nav>
 
@@ -221,19 +221,19 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)</td>
+        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall非空字串時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為非空者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)</td>
     </tr><tr>
         <td><code>opt.genRowsPinnTop</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置頂rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算</td>
     </tr><tr>
         <td><code>opt.genRowsPinnBottom</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置底rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列、filterall改變不重算及拋錯之處置同opt.genRowsPinnTop；與置頂各自計次，每次改變各至多呼叫一次</td>
     </tr><tr>
         <td><code>opt.kpColStyle</code></td>
         <td>Object</td>
@@ -613,19 +613,19 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)</td>
+        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall非空字串時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為非空者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)</td>
     </tr><tr>
         <td><code>opt.genRowsPinnTop</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置頂rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算</td>
     </tr><tr>
         <td><code>opt.genRowsPinnBottom</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置底rows函數，輸入為表內全部數據，預設為null</td>
+        <td>輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列、filterall改變不重算及拋錯之處置同opt.genRowsPinnTop；與置頂各自計次，每次改變各至多呼叫一次</td>
     </tr><tr>
         <td><code>opt.kpColStyle</code></td>
         <td>Object</td>
@@ -939,7 +939,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3436">line 3436</a>
+        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3658">line 3658</a>
     </li></ul></dd>
     
 
@@ -1458,7 +1458,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3400">line 3400</a>
+        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3622">line 3622</a>
     </li></ul></dd>
     
 
@@ -1667,7 +1667,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3456">line 3456</a>
+        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3678">line 3678</a>
     </li></ul></dd>
     
 
@@ -1997,7 +1997,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 15 2026 00:43:12 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 17 2026 07:16:55 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
