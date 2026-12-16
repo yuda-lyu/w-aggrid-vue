@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-tw">
+<head>
+    <meta charset="UTF-8" />
+    <title>rowDragData</title>
+    <script src="../../node_modules/vue/dist/vue.min.js"></script>
+    <script src="../../dist/w-aggrid-vue.umd.js"></script>
+</head>
+<body style="margin:0; padding:10px;">
+    <!-- 宿主頁: 列拖曳(kpRowDrag)期間(拖曳中、終止回呼內)宿主改動 opt.rows 或 opt.keys 時, 拖曳寫回不得少列、多列、復原已刪列或蓋掉宿主之變更(e2e-rowDragData.test.mjs; 規則帳本 R23 規則 8)
+         拖曳由測試以真滑鼠操作; 拖曳途中之改動由測試經 window.__vm.act(名稱) 執行(真滑鼠按住中無法另行操作), 終止回呼內之改動由 window.__act(名稱)於 rowDragEnd/rowDragLeave 回呼內執行
+         window.__lab(列物件) 回傳該物件之標籤(原列 R0..R4、新增列 N、複製列 c0..), 供測試以物件身分斷言 opt.rows 之組成與次序
+         window.__rd 記錄各拖曳回呼之收到值(JSON 深複製)、rowsChange 與 ag-grid rowDataUpdated 之次數 -->
+    <div id="app">
+        <w-aggrid-vue id="d1" ref="d1" style="width:600px;" :height="230" :opt="opt.d1"></w-aggrid-vue>
+        <div style="height:200px;">下方空白區(供拖曳時游標離開表格)</div>
+    </div>
+    <script>
+        Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
+
+        //labs, 列物件 → 標籤(以物件參照為鍵; Vue 2 不改變物件身分)
+        window.__labs = new Map()
+        let reg = function(o, lab) {
+            window.__labs.set(o, lab)
+            return o
+        }
+        window.__lab = function(r) {
+            return window.__labs.has(r) ? window.__labs.get(r) : '?'
+        }
+
+        //rows: a 為列識別(逐筆相異且可拖曳)、b(逐筆相異)、k、note、o(巢狀物件)不在預設 keys 內; o 供 RW12 驗 rowDragChange 之 rows 為深複本(修改其巢狀值不影響 opt.rows)
+        let mkRows = function() {
+            let rows = []
+            for (let i = 0; i < 5; i++) {
+                rows.push(reg({ a: `a${i}`, b: `b${i}`, k: i % 2 === 0 ? 'p' : 'q', note: `n${i}`, o: { x: `x${i}` } }, `R${i}`))
+            }
+            return rows
+        }
+        window.__orig = mkRows()
+        window.__origRows = window.__orig.slice()
+
+        //act, 終止回呼(rowDragEnd 或 rowDragLeave)內執行之動作名稱(空字串為不動作)
+        window.__act = ''
+        //__mutRows, 為 true 時 rowDragChange 於記錄後修改其收到之 rows 內各列之巢狀值 o.x(測 rows 為深複本)
+        window.__mutRows = false
+        window.__rd ={ enter: [], end: [], leave: [], change: [], rowsChange: 0, dataUpdated: 0 }
+        let rec = function(name) {
+            return function(indFrom, indTo, row, rows) {
+                window.__rd[name].push(JSON.parse(JSON.stringify({ indFrom: indFrom, indTo: indTo, row: row, rows: rows })))
+            }
+        }
+        //onTerm, 終止回呼: 記錄收到值後, 依 window.__act 於回呼內改動宿主資料
+        let onTerm = function(name) {
+            let f = rec(name)
+            return function() {
+                f.apply(null, arguments)
+                if (window.__act) {
+                    window.__vm.act(window.__act)
+                }
+            }
+        }
+
+        window.__vm = new Vue({
+            el: '#app',
+            data: function() {
+                return {
+                    opt: {
+                        d1: {
+                            keys: ['a', 'b'],
+                            kpRowDrag: { a: true },
+                            kpCellEditable: { a: false, b: true },
+                            rows: window.__orig,
+                            rowDragEnter: rec('enter'),
+                            rowDragEnd: onTerm('end'),
+                            rowDragLeave: onTerm('leave'),
+                            rowDragChange: function(indFrom, indTo, row, rows) {
+                                rec('change')(indFrom, indTo, row, rows)
+                                if (window.__mutRows) {
+                                    rows.forEach(function(r) {
+                                        if (r.o) {
+                                            r.o.x = 'MUT'
+                                        }
+                                    })
+                                }
+                            },
+                            rowsChange: function() {
+                                window.__rd.rowsChange++
+                            },
+                        },
+                    },
+                }
+            },
+            methods: {
+                //attach, 對 ag-grid 掛 rowDataUpdated 計數(ag-grid 載入數據之次數)
+                attach: function() {
+                    let api = this.$refs.d1.getApi()
+                    api.addEventListener('rowDataUpdated', function() {
+                        window.__rd.dataUpdated++
+                    })
+                },
+                //mkN, 新增列(使用端於拖曳期間新增者)
+                mkN: function() {
+                    return reg({ a: 'aN', b: 'bN', k: 'p', note: 'nN', o: { x: 'xN' } }, 'N')
+                },
+                //act, 宿主改動(拖曳途中由測試呼叫, 或於終止回呼內由 window.__act 呼叫)
+                //  addRowNew: opt.rows 換成「原列物件 + 新增一列(末端)」之新陣列; push: 就地於末端加一列; spliceR3 / spliceR0: 就地移除原列 3 / 原列 0(被拖曳者);
+                //  filterR3 / filterR0: opt.rows 換成不含原列 3 / 原列 0 之新陣列; cloneAll: opt.rows 換成全部為複製物件(新物件、欄位值同)之新陣列;
+                //  sortedWrite: 使用端自行寫入「已排好」之新陣列(同一批原列物件, 次序為 R4、R3、N、R2、R1、R0, N 為新增列); keysA: opt.keys 改為只有 a;
+                //  keysAO: opt.keys 改為 a 與巢狀物件欄 o(RW12, 配 window.__mutRows 驗 rowDragChange 之 rows 為深複本);
+                //  keysClear: 就地清空 opt.keys(splice(0), 使其無效; vo.keys 與 opt.keys 為同一陣列, 故一併被清空; RW13)
+                //  換新陣列者(addRowNew、filterR3、filterR0、cloneAll、sortedWrite)於指派後記 window.__hostArr 為宿主所給之陣列, 供測試驗元件未把它換成別的陣列(不寫回之案)
+                act: function(name) {
+                    let d1 = this.opt.d1
+                    let o = window.__origRows
+                    if (name === 'addRowNew') {
+                        d1.rows = d1.rows.concat([this.mkN()])
+                        window.__hostArr = d1.rows
+                    }
+                    else if (name === 'push') {
+                        d1.rows.push(this.mkN())
+                    }
+                    else if (name === 'spliceR3') {
+                        d1.rows.splice(d1.rows.indexOf(o[3]), 1)
+                    }
+                    else if (name === 'spliceR0') {
+                        d1.rows.splice(d1.rows.indexOf(o[0]), 1)
+                    }
+                    else if (name === 'filterR3') {
+                        d1.rows = d1.rows.filter(function(r) { return r !== o[3] })
+                        window.__hostArr = d1.rows
+                    }
+                    else if (name === 'filterR0') {
+                        d1.rows = d1.rows.filter(function(r) { return r !== o[0] })
+                        window.__hostArr = d1.rows
+                    }
+                    else if (name === 'cloneAll') {
+                        d1.rows = d1.rows.map(function(r, i) { return reg(Object.assign({}, r), `c${i}`) })
+                        window.__hostArr = d1.rows
+                    }
+                    else if (name === 'sortedWrite') {
+                        d1.rows = [o[4], o[3], this.mkN(), o[2], o[1], o[0]]
+                        window.__hostArr = d1.rows
+                    }
+                    else if (name === 'keysA') {
+                        d1.keys = ['a']
+                    }
+                    else if (name === 'keysAO') {
+                        d1.keys = ['a', 'o']
+                    }
+                    else if (name === 'keysClear') {
+                        d1.keys.splice(0)
+                    }
+                },
+            },
+        })
+    </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-tw">
+<head>
+    <meta charset="UTF-8" />
+    <title>pinnedRows</title>
+    <script src="../../node_modules/vue/dist/vue.min.js"></script>
+    <script src="../../dist/w-aggrid-vue.umd.js"></script>
+</head>
+<body style="margin:0; padding:10px;">
+    <!-- 宿主頁: 置頂/置底列(genRowsPinnTop、genRowsPinnBottom)隨表內全部數據重算之各改變途徑(e2e-pinnedRows.test.mjs)
+         產生器之輸出皆為全部數據(rows)之函數: 置頂含各列 a:b 之依序串接, 置底含各列 a:b 之反序串接與 b 之總和, 故列序、內容或列數任一改變輸出即不同
+         window.__cnt 為各產生器之呼叫次數、window.__ev 為事件時序(產生器之呼叫與 rowsChange 回呼), 供測試斷言次數與先後
+         宿主以 vm 之方法執行各途徑之 setup(換 opt、換 opt.rows、就地變更、換產生器、改 filterall); 儲存格編輯、貼上、列拖曳、上傳由測試以真滑鼠鍵盤操作 -->
+    <div id="app">
+        <button id="btnUpload" @click="upload">upload</button>
+        <w-aggrid-vue id="g1" ref="g1" style="width:700px;" :height="260" :opt="opt.g1" :filterall="filterall"></w-aggrid-vue>
+        <div style="height:200px;">下方空白區</div>
+    </div>
+    <script>
+        Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
+
+        //__vueErrs, 交給 Vue 全域錯誤處理(Vue.config.errorHandler)之錯誤紀錄(PN22、PN23 驗產生函數之拋錯原樣交給 Vue, 而非被元件自行捕捉後另行輸出);
+        //  處理器記錄後原樣再拋: Vue 2.7 對「處理器拋回原錯誤」不重複記錄, 其後仍照常以 console.error 輸出一次, 故不改變其他案之 console 斷言
+        window.__vueErrs = []
+        Vue.config.errorHandler = function(err, vm, info) {
+            window.__vueErrs.push({ message: String(err && err.message), info: info, hasVm: !!vm })
+            throw err
+        }
+
+        window.__cnt = { top: 0, bottom: 0 }
+        window.__ev = []
+        window.__uploadMode = 'replace'
+        window.__uploadErr = null
+
+        //mkRows, 各列之 a 逐筆相異、b 為逐筆相異之數值
+        let mkRows = function(base) {
+            let rows = []
+            for (let i = 0; i < 4; i++) {
+                rows.push({ a: `r${base + i}`, b: (base + i + 1) * 10 })
+            }
+            return rows
+        }
+        let ser = function(rows) {
+            return rows.map(function(r) { return r.a + ':' + r.b })
+        }
+        //mkTop, 置頂產生器: 輸出含全部數據依序之 a:b 與列數
+        let mkTop = function(tag) {
+            return function(rows) {
+                window.__cnt.top++
+                window.__ev.push('top')
+                //任一列之 a 為 boom 即拋錯(供測試產生器拋錯之處置)
+                if (rows.some(function(r) { return r.a === 'boom' })) {
+                    throw new Error('gen top boom')
+                }
+                return [{ a: tag + '|' + ser(rows).join(','), b: rows.length }]
+            }
+        }
+        //mkBottom, 置底產生器: 輸出含全部數據反序之 a:b 與 b 之總和
+        let mkBottom = function(tag) {
+            return function(rows) {
+                window.__cnt.bottom++
+                window.__ev.push('bottom')
+                //任一列之 a 為 bad 即拋錯(供測試置底產生器於初始化時拋錯之處置)
+                if (rows.some(function(r) { return r.a === 'bad' })) {
+                    throw new Error('gen bottom boom')
+                }
+                let sum = rows.reduce(function(s, r) { return s + Number(r.b) }, 0)
+                return [{ a: tag + '|' + ser(rows).reverse().join(','), b: sum }]
+            }
+        }
+        let mkOpt = function(tag, rows) {
+            return {
+                keys: ['a', 'b'],
+                kpHeadWidth: { a: 420, b: 100 },
+                kpCellEditable: { a: false, b: true },
+                kpRowDrag: { a: true },
+                rows: rows,
+                genRowsPinnTop: mkTop(tag),
+                genRowsPinnBottom: mkBottom(tag),
+                rowsChange: function() {
+                    window.__ev.push('rowsChange')
+                },
+            }
+        }
+        window.__mk = { rows: mkRows, top: mkTop, bottom: mkBottom, opt: mkOpt }
+
+        //initRows, 網址參數 init 指定初始數據(供測試產生器於初始化時拋錯之處置): boomTop 之第 0 列 a 為 boom(置頂產生器拋錯)、boomBottom 之第 0 列 a 為 bad(置底產生器拋錯); 未指定者為正常數據
+        let initRows = function() {
+            let init = new URLSearchParams(window.location.search).get('init')
+            let rows = mkRows(0)
+            if (init === 'boomTop') {
+                rows[0] = { a: 'boom', b: 1 }
+            }
+            else if (init === 'boomBottom') {
+                rows[0] = { a: 'bad', b: 1 }
+            }
+            return rows
+        }
+
+        window.__vm = new Vue({
+            el: '#app',
+            data: function() {
+                return {
+                    //opt.g1 為表格 g1 之 opt(宿主頁協定 window.__vm.opt[表格 id])
+                    opt: { g1: mkOpt('A', initRows()) },
+                    filterall: '',
+                }
+            },
+            methods: {
+                //reset, 計數與時序歸零(測試於各途徑前呼叫, 其後之呼叫才計入該途徑)
+                reset: function() {
+                    window.__cnt.top = 0
+                    window.__cnt.bottom = 0
+                    window.__ev.length = 0
+                },
+                //swapOpt, 換整個 opt(新物件、新 rows、新產生器)
+                swapOpt: function() {
+                    this.opt.g1 = mkOpt('B', mkRows(10))
+                },
+                //swapOptNoGen, 換整個 opt 且新 opt 不含任何產生器(fn → null)
+                swapOptNoGen: function() {
+                    this.opt.g1 = { keys: ['a', 'b'], rows: mkRows(30), kpRowDrag: { a: true }, rowsChange: function() { window.__ev.push('rowsChange') } }
+                },
+                //swapRows, opt.rows 指到新陣列(產生器不變)
+                swapRows: function() {
+                    this.opt.g1.rows = mkRows(20)
+                },
+                //swapBoom, opt.rows 指到含 boom 列之新陣列(置頂產生器遇 boom 列拋錯)
+                swapBoom: function() {
+                    this.opt.g1.rows = [{ a: 'boom', b: 1 }, { a: 'ok', b: 2 }]
+                },
+                //pushRow, 就地於 opt.rows 末端加一列
+                pushRow: function() {
+                    this.opt.g1.rows.push({ a: 'rp', b: 55 })
+                },
+                //spliceRow, 就地以另一列取代 opt.rows 之第 1 列(列數不變)
+                spliceRow: function() {
+                    this.opt.g1.rows.splice(1, 1, { a: 'rs', b: 66 })
+                },
+                //mutateField, 就地改某列某欄之值(opt.rows 本身不變)
+                mutateField: function() {
+                    this.opt.g1.rows[2].b = 77
+                },
+                //setGen, 換產生器(kind 為 'top' 或 'bottom'; tag 為 null 即改為 null)
+                setGen: function(kind, tag) {
+                    if (kind === 'top') {
+                        this.opt.g1.genRowsPinnTop = tag === null ? null : mkTop(tag)
+                    }
+                    else {
+                        this.opt.g1.genRowsPinnBottom = tag === null ? null : mkBottom(tag)
+                    }
+                },
+                setFilterall: function(s) {
+                    this.filterall = s
+                },
+                //upload, 上傳鈕(真點擊): 依 window.__uploadMode 呼叫 uploadData, 結果記於 window.__uploadErr
+                upload: function() {
+                    let vm = this
+                    window.__uploadErr = 'pending'
+                    vm.$refs.g1.uploadData({ uploadMode: window.__uploadMode }).then(function() {
+                        window.__uploadErr = null
+                    }).catch(function(err) {
+                        window.__uploadErr = JSON.stringify(err && err.msg ? err.msg : String(err))
+                    })
+                },
+            },
+        })
+    </script>
+</body>
+</html>

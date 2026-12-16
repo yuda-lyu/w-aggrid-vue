@@ -21,6 +21,7 @@
                 :rowData="filterRows"
                 :rowStyle="getRowsStyle"
                 :rowSelection="'multiple'"
+                :suppressRowDrag="hasFilterall"
                 :gridOptions="gridOptions"
                 _enableRangeSelection="true"
                 _copyHeadersToClipboard="true"
@@ -103,6 +104,7 @@ import 'ag-grid-community/styles/ag-grid.css'
 import 'ag-grid-community/styles/ag-theme-balham.css'
 // import { AllModules } from '@ag-grid-enterprise/all-modules' //ag-gird-enterprise雖可使用modules擴充支援剪貼簿貼上Excel range數據, 不過由Excel複製的數據會有換行字元, 此導致ag-grid解析多一列的空數據而覆蓋到原數據, 無法用
 import getLangText from './getLangText.mjs'
+import mergeRowDragRows from './mergeRowDragRows.mjs'
 
 
 //useAgGridVue, ag-grid-vue已打包進dist, 直接取用不再回退外部cdn
@@ -251,6 +253,20 @@ function getApiOrThrow(vo, name) {
         throw new Error(`[w-aggrid-vue] ${name}: grid is not available`)
     }
     return api
+}
+
+
+//isSameItems, 兩陣列之長度與各位置之元素參照是否皆相同(列序與各列物件參照之比較, 不比較列內欄位值); 供置頂置底列判斷全部數據之列陣列是否被就地改動
+function isSameItems(a, b) {
+    if (!isarr(a) || !isarr(b) || a.length !== b.length) {
+        return false
+    }
+    for (let i = 0; i < a.length; i++) {
+        if (a[i] !== b[i]) {
+            return false
+        }
+    }
+    return true
 }
 
 
@@ -772,9 +788,9 @@ let HeaderSlotRenderer = {
  * @vue-prop {Object} [opt.kpHeadFocusHighlight={}] 輸入key對應key的各列於獲得焦點時是否高亮顯示物件，預設各key值為true
  * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，預設各key值為false
  * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined
- * @vue-prop {Object} [opt.kpRowDrag={}] 輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)
- * @vue-prop {Function} [opt.genRowsPinnTop=null] 輸入產生置頂rows函數，輸入為表內全部數據，預設為null
- * @vue-prop {Function} [opt.genRowsPinnBottom=null] 輸入產生置底rows函數，輸入為表內全部數據，預設為null
+ * @vue-prop {Object} [opt.kpRowDrag={}] 輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall非空字串時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為非空者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)
+ * @vue-prop {Function} [opt.genRowsPinnTop=null] 輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算
+ * @vue-prop {Function} [opt.genRowsPinnBottom=null] 輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列、filterall改變不重算及拋錯之處置同opt.genRowsPinnTop；與置頂各自計次，每次改變各至多呼叫一次
  * @vue-prop {Object} [opt.kpColStyle={}] 輸入key對應col style之物件，可設定各key欄之col style，預設各key值為undefined
  * @vue-prop {Object} [opt.kpColSpan={}] 輸入key對應col span之物件，可設定各key欄之col span，預設各key值為undefined
  * @vue-prop {String} [opt.defCellAlignH='center'] 輸入cell預設之左右對齊字串，預設為'center'
@@ -964,6 +980,17 @@ export default {
 
         }
     },
+    created: function() {
+
+        let vo = this
+
+        //pinnSnap, 置頂置底列重算之快照(非響應式, 不列入data避免對快照陣列另做響應式處理): seen為changeOpt最近一次看到之vo.rows, rows與list為最近一次重算所依之vo.rows及其各列之淺複製, top與bottom為最近一次已套用之產生函數(null為未套用或已清除)
+        vo.pinnSnap = { seen: null, rows: null, list: [], top: null, bottom: null }
+
+        //pinnDirty, 就地改動各列欄位值(pasteText)而列陣列與各列物件之參照皆未變時, 標記待重算(非響應式)
+        vo.pinnDirty = false
+
+    },
     mounted: function() {
 
         let vo = this
@@ -1060,6 +1087,16 @@ export default {
             return {}
         },
 
+        hasFilterall: function() {
+            //console.log('computed hasFilterall')
+
+            let vo = this
+
+            //filterall非空字串即為生效中, 為filterRows過濾數據與列拖曳停用(suppressRowDrag與寫回守門)之單一判斷
+            //filterall生效時給予ag-grid之rowData為過濾後之子集, 此時拖曳排序之寫回(依ag-grid之節點取各列)會遺失被過濾掉之列, 故生效時關閉列拖曳
+            return vo.filterall !== ''
+        },
+
         filterRows: function() {
             //console.log('computed filterRows')
 
@@ -1070,7 +1107,7 @@ export default {
             let filterall = vo.filterall
 
             //check
-            if (filterall === '') {
+            if (!vo.hasFilterall) {
                 return rows
             }
 
@@ -1274,20 +1311,56 @@ export default {
             return style
         },
 
-        triggerRowDragChange: function(indFrom, indTo, row, rows, rowsFull) {
+        triggerRowDragChange: function(indFrom, indTo, row, rowsFull, keysBefore) {
 
             let vo = this
 
+            //寫回(End與Leave共用): 以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows(cur)為基準, 只依ag-grid之列序(rowsFull, 回呼前取得)重排兩邊共有之列(同一列物件), 不以rowsFull直接取代opt.rows:
+            //拖曳期間或終止回呼內使用端對opt.rows之新增、刪除與換新陣列才不被蓋掉(新增之列留在原位置, 已移除之列不復原, 不多列不少列);
+            //被拖曳之列已不在cur(使用端刪除該列, 或整批換成新物件)者不寫回、不觸發rowDragChange(rowDragEnd與rowDragLeave照常於呼叫本函數前觸發)
+
+            //check, filterall生效中不寫回: 列拖曳於filterall生效時已由suppressRowDrag關閉, 此處為拖曳開始後、終止回呼觸發當下filterall才變為非空之情形;
+            //此時ag-grid之rowData為過濾後之子集, rowsFull(forEachNode)只含該子集, 寫回會使opt.rows遺失被過濾掉之列並覆蓋原列序, 故不寫回、不觸發rowDragChange(rowDragEnd與rowDragLeave照常於呼叫本函數前觸發)
+            if (vo.hasFilterall) {
+                return
+            }
+
             //check
             if (indFrom !== indTo) {
+
+                //cur, 寫回基準須於終止回呼之後讀取(含回呼內使用端對opt.rows之變更)
+                let cur = get(vo, 'opt.rows')
+
+                //check, 被拖曳之列已不在寫回基準: 不寫回、不觸發rowDragChange, 亦不輸出console訊息
+                if (!isarr(cur) || cur.indexOf(row) < 0) {
+                    return
+                }
+
                 vo.iRowDragEnter = indTo
 
+                //rs, 寫回結果: 各列為原列物件(保留全部欄位, 含不在opt.keys內者, 例如供editable函數判斷之旗標; 不用getNowData之投影, 否則不在keys內之欄位寫回後會消失)
+                let rs = mergeRowDragRows(cur, rowsFull)
+
                 //需使用set強制更新外部opt物件的rows並再同步更新至內部rows, 否則外面數據會沒更動
-                //寫回者為保留各列全部欄位之rowsFull(原列物件依新列序), 不用rows(getNowData之結果, 依opt.keys提取, 只含keys內之欄位, 僅供回呼), 否則不在keys內之欄位(例如供editable函數判斷之旗標)寫回後會消失
-                set(vo, `opt.rows`, rowsFull)
+                set(vo, `opt.rows`, rs)
+
+                //內部rows(vo.rows)與opt.rows同步為同一新陣列: set只更新opt.rows, vo.rows須待下一次Vue更新(changeOpt)才跟上,
+                //回呼(rowDragChange)內同步呼叫之pasteText、downloadData等會讀到舊列序, pasteText更會以舊vo.rows回寫opt.rows而使拖曳結果回復
+                //此處先同步, changeOpt其後再指派同一陣列(同參照不再通知), ag-grid之數據載入與rowsChange各仍只觸發一次
+                vo.rows = rs
+
+                //keys, 當下之opt.keys(終止回呼內可能已改, vo.keys待下一次Vue更新才跟上); opt.keys無效(含就地清空)時changeOpt不更新表格, 沿用回呼前表格採用之keysBefore(vo.keys與opt.keys為同一陣列, 就地清空時vo.keys亦空, 不可沿用)
+                let keys = isearr(get(vo, 'opt.keys')) ? vo.opt.keys : keysBefore
+
+                //rows, 寫回後之列序依當下keys之投影(同getNowData: 各列cloneDeep後依keys提取, 就地修改不影響表格與opt.rows), 僅供回呼
+                let rows = pickRowsByKeys(map(rs, (r) => cloneDeep(r)), keys)
+
+                //indNew, 被拖曳之列於寫回後陣列之位置: 寫回後indTo處即被拖曳之列者(拖曳期間使用端未動數據之一般情形)沿用ag-grid之顯示位置indTo(同修前);
+                //否則(使用端新增或移除列使位置位移, 或拖曳中表格已重新載入使indTo過時)取該列於寫回後陣列之位置
+                let indNew = rs[indTo] === row ? indTo : rs.indexOf(row)
 
                 //rowDragChange
-                vo.rowDragChange(indFrom, indTo, row, rows)
+                vo.rowDragChange(indFrom, indNew, row, rows)
 
                 // //rowsChange, rows是內部已更新數據, 直接用於回傳函數
                 // vo.rowsChange(rows) //agRowDataUpdated也會觸發並再觸發rowsChange, 故此處不觸發
@@ -1339,11 +1412,14 @@ export default {
             //rowsFull, 須於呼叫端回呼(rowDragEnd)之前取得, 回呼可能已銷毀表格
             let rowsFull = getNodeRows(vo.getApi())
 
+            //keysBefore, 回呼前vo.keys之副本: vo.keys與opt.keys為同一陣列, 回呼內就地改動opt.keys(如清空)時vo.keys亦隨之改變, 故須先複製
+            let keysBefore = isarr(vo.keys) ? vo.keys.slice() : []
+
             //rowDragEnd
             vo.rowDragEnd(vo.iRowDragEnter, ind, row, rows)
 
-            //triggerRowDragChange
-            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rows, rowsFull)
+            //triggerRowDragChange, rows(回呼前之投影)只供上列回呼, 寫回後之rows於內部依寫回後列序與當下opt.keys重取
+            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rowsFull, keysBefore)
 
         },
 
@@ -1389,11 +1465,14 @@ export default {
             //rowsFull, 須於呼叫端回呼(rowDragLeave)之前取得, 回呼可能已銷毀表格
             let rowsFull = getNodeRows(vo.getApi())
 
+            //keysBefore, 回呼前vo.keys之副本: vo.keys與opt.keys為同一陣列, 回呼內就地改動opt.keys(如清空)時vo.keys亦隨之改變, 故須先複製
+            let keysBefore = isarr(vo.keys) ? vo.keys.slice() : []
+
             //rowDragLeave
             vo.rowDragLeave(vo.iRowDragEnter, ind, row, rows)
 
-            //triggerRowDragChange
-            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rows, rowsFull)
+            //triggerRowDragChange, rows(回呼前之投影)只供上列回呼, 寫回後之rows於內部依寫回後列序與當下opt.keys重取
+            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rowsFull, keysBefore)
 
         },
 
@@ -1413,6 +1492,9 @@ export default {
 
             //rowsChange, 因為記憶體同址vo.rows會出現變更, 故直接用於回傳函數
             vo.rowsChange(vo.rows)
+
+            //syncRowsPinn, 於rowsChange之後(同agCellChange)依當下vo.rows重算置頂置底列; 數據未變者(例如filterall改變使rowData為子集)不重算
+            vo.syncRowsPinn()
 
         },
 
@@ -1485,8 +1567,8 @@ export default {
                 //rowsChange, 因為記憶體同址vo.rows會出現變更, 故直接用於回傳函數
                 vo.rowsChange(vo.rows) //agRowDataUpdated不會觸發rowsChange, 故此處須觸發
 
-                //setRowsPinnBottom
-                vo.setRowsPinnBottom(vo.rows)
+                //syncRowsPinn, 儲存格值就地改在列物件上(列陣列與各列物件之參照不變), 故強制依當下vo.rows重算置頂與置底
+                vo.syncRowsPinn(true)
 
             }
 
@@ -1530,22 +1612,28 @@ export default {
 
             }
 
-            //setRowsPinnTop
-            vo.setRowsPinnTop(vo.rows)
-
-            //setRowsPinnBottom
-            vo.setRowsPinnBottom(vo.rows)
-
-            //show
-            vo.opacity = 1
-
-            //watchFade, 淡入結束(淡入期間若改變尺寸則待尺寸穩定並補繪)後state落定為shown
-            if (vo.state === 'showing') {
-                vo.watchFade()
+            //syncRowsPinn, 表格就緒後首次產生置頂與置底列
+            //使用端之產生函數(genRowsPinnTop、genRowsPinnBottom)拋錯時錯誤照常往外傳(Vue之事件處理記為console error, 不吞不重複), 但其後之就緒動作(記快照、顯示、淡入監聽、isReady)以finally確保執行, 否則表格永遠停在opacity 0且isReady為false(其後換數據之重算亦被agRowDataUpdated擋下)
+            try {
+                vo.syncRowsPinn(true)
             }
+            finally {
 
-            //isReady
-            vo.isReady = true
+                //seen
+                vo.pinnSnap.seen = vo.rows
+
+                //show
+                vo.opacity = 1
+
+                //watchFade, 淡入結束(淡入期間若改變尺寸則待尺寸穩定並補繪)後state落定為shown
+                if (vo.state === 'showing') {
+                    vo.watchFade()
+                }
+
+                //isReady
+                vo.isReady = true
+
+            }
 
         },
 
@@ -2251,6 +2339,11 @@ export default {
                 node.data[trueColKey] = pasteValue
                 updateRows.push(node.data)
             })
+
+            //pinnDirty, 貼上就地改各列欄位值(列陣列與各列物件之參照不變), 標記待重算置頂置底列, 由其後ag-grid之rowDataUpdated於rowsChange之後重算
+            if (size(updateRows) > 0) {
+                vo.pinnDirty = true
+            }
 
             //applyTransaction, 只變更必要資料加速, 注意記憶體得用原始記憶體, 也就是updateRows得使用原始vo.rows來給予欲變更之rows, 否則applyTransaction會無法找到原始數據物件進行更新
             api.applyTransaction({ update: updateRows })
@@ -3027,6 +3120,11 @@ export default {
                 vo.syncOverlay(true)
             })
 
+            //syncRowsPinnByOpt, opt變更中ag-grid不會通報者(就地改opt.rows、換產生函數)於更新完成後補算置頂置底列; opt.rows指到新陣列者由agRowDataUpdated於rowsChange之後重算
+            vo.$nextTick(() => {
+                vo.syncRowsPinnByOpt()
+            })
+
         },
 
         setRowsPinnTop: function(rows) {
@@ -3050,6 +3148,9 @@ export default {
                 //update
                 // vo.getApi().setPinnedTopRowData(pinnedBottomRowData)
                 api.setGridOption('pinnedTopRowData', pinnedTopRowData) //setPinnedTopRowData已統一改為setGridOption('pinnedTopRowData',newValue)
+
+                //pinnSnap, 記錄已套用之產生函數
+                vo.pinnSnap.top = vo.genRowsPinnTop
 
             }
 
@@ -3077,7 +3178,128 @@ export default {
                 // vo.getApi().setPinnedBottomRowData(pinnedBottomRowData)
                 api.setGridOption('pinnedBottomRowData', pinnedBottomRowData) //setPinnedBottomRowData已統一改為setGridOption('pinnedBottomRowData',newValue)
 
+                //pinnSnap, 記錄已套用之產生函數
+                vo.pinnSnap.bottom = vo.genRowsPinnBottom
+
             }
+
+        },
+
+        clearRowsPinn: function(kind) {
+            // console.log('methods clearRowsPinn', kind)
+
+            let vo = this
+
+            //api, 不可用時略過
+            let api = vo.getApi()
+            if (!isGridAvailable(api)) {
+                return
+            }
+
+            //update, 產生函數已改為null(不再有置頂或置底列): 只清除先前由本元件套用者
+            if (kind === 'top') {
+                api.setGridOption('pinnedTopRowData', [])
+                vo.pinnSnap.top = null
+            }
+            else {
+                api.setGridOption('pinnedBottomRowData', [])
+                vo.pinnSnap.bottom = null
+            }
+
+        },
+
+        syncRowsPinn: function(force = false) {
+            // console.log('methods syncRowsPinn', force)
+
+            let vo = this
+
+            //置頂置底列重算之單一入口: 依當下vo.rows(表內全部數據, 非filterall過濾後之子集)與產生函數, 置頂與置底各至多重算一次
+            //重算時機(皆於rowsChange之後): agReady(首次)、agCellChange(強制)、agRowDataUpdated(ag-grid載入或更新數據後: 換opt、換opt.rows、貼上、上傳、列拖曳)、syncRowsPinnByOpt(opt變更後ag-grid無事件者: 就地改opt.rows、換產生函數)
+            //未變者不重算: 全部數據(列陣列參照、各列參照與列序)與產生函數皆同於上次重算且未被標記待重算者(例如filterall改變)略過
+
+            //gen
+            let genTop = isfun(vo.genRowsPinnTop) ? vo.genRowsPinnTop : null
+            let genBottom = isfun(vo.genRowsPinnBottom) ? vo.genRowsPinnBottom : null
+
+            //sn
+            let sn = vo.pinnSnap
+
+            //check, 現無產生函數且先前未套用過任何產生函數: 不處理, 不改動表格之pinnedTopRowData、pinnedBottomRowData
+            if (!genTop && !genBottom && !sn.top && !sn.bottom) {
+                return
+            }
+
+            //api, 呼叫端之函數(含先前之cellChange等回呼)可能已銷毀表格, 不可用時略過
+            let api = vo.getApi()
+            if (!isGridAvailable(api)) {
+                return
+            }
+
+            //rows
+            let rows = vo.rows
+
+            //bRows, 全部數據是否已變(強制、待重算標記、列陣列參照不同、同一列陣列但各列參照或列序不同)
+            let bRows = force || vo.pinnDirty || sn.rows !== rows || !isSameItems(sn.list, rows)
+
+            //top
+            if (genTop) {
+                if (bRows || genTop !== sn.top) {
+                    vo.setRowsPinnTop(rows)
+                }
+            }
+            else if (sn.top) {
+                vo.clearRowsPinn('top')
+            }
+
+            //bottom
+            if (genBottom) {
+                if (bRows || genBottom !== sn.bottom) {
+                    vo.setRowsPinnBottom(rows)
+                }
+            }
+            else if (sn.bottom) {
+                vo.clearRowsPinn('bottom')
+            }
+
+            //snapshot, 兩側皆成功後才更新(產生函數拋錯時不更新, 下次重算再試)
+            if (genTop || genBottom) {
+                if (bRows) {
+                    sn.rows = rows
+                    sn.list = rows.slice()
+                }
+            }
+            else {
+                sn.rows = null
+                sn.list = []
+            }
+            vo.pinnDirty = false
+
+        },
+
+        syncRowsPinnByOpt: function() {
+            // console.log('methods syncRowsPinnByOpt')
+
+            let vo = this
+
+            //sn
+            let sn = vo.pinnSnap
+
+            //seen, 本次與上次changeOpt所見之vo.rows
+            let seen = sn.seen
+            sn.seen = vo.rows
+
+            //check, 表格尚未就緒者由agReady首次產生
+            if (!vo.isReady) {
+                return
+            }
+
+            //check, opt.rows已指到新陣列者: ag-grid載入數據後必觸發rowDataUpdated, 由agRowDataUpdated於rowsChange之後重算, 此處不先重算, 維持rowsChange先於重算之固定時序
+            if (seen !== vo.rows) {
+                return
+            }
+
+            //syncRowsPinn, 同一陣列者(就地改opt.rows、換產生函數)ag-grid無事件, 於此補算; 內容與產生函數皆未變者不重算
+            vo.syncRowsPinn()
 
         },
 

@@ -10,6 +10,7 @@
 import assert from 'assert'
 import { openPage, pageUrl, columnTexts, waitColumnTexts, assertNoErrors, focusCell, hostRows, nowRows, waitRows } from './tools/e2e-setup.mjs'
 import { waitGridIdle, waitUntilExist } from './tools/e2eLib.mjs'
+import { dragRow } from './tools/dragLib.mjs'
 
 //宿主頁 r1、r3 之原列(ro、note 不在 keys 內)
 let R = [
@@ -29,32 +30,7 @@ let sameObjs = (page, key, inds) => page.evaluate(({ k, inds }) => {
     return rows.length === inds.length && inds.every((j, i) => rows[i] === window.__orig[k][j])
 }, { k: key, inds })
 
-//dragRow, 真滑鼠拖曳: 按住第 from 列 a 欄之把手 → 分段移動到第 to 列把手之上緣或下緣(依方向越過其中線)
-//  → [roundTrip 時分段移回第 from 列] → [outside 時繼續移出表格外: 向下拖移到表格下緣外, 向上拖移到表格上緣外] → 放開
-//  moveOnly 時只移開 8px 即放開(不離開原列)
-async function dragRow(page, sel, from, to, { outside = false, moveOnly = false, roundTrip = false } = {}) {
-    let g = await page.locator(sel).boundingBox()
-    let hs = page.locator(`${sel} .ag-row-drag`)
-    let b0 = await hs.nth(from).boundingBox()
-    let b1 = await hs.nth(to).boundingBox()
-    let x = b0.x + b0.width / 2
-    let y = b0.y + b0.height / 2
-    let dir = to > from ? 1 : -1
-    await page.mouse.move(x, y)
-    await page.mouse.down()
-    //先移開一小段才算開始拖曳
-    await page.mouse.move(x, y + dir * 8, { steps: 4 })
-    if (!moveOnly) {
-        await page.mouse.move(x, b1.y + b1.height / 2 + dir * 10, { steps: 12 })
-    }
-    if (roundTrip) {
-        await page.mouse.move(x, y, { steps: 12 })
-    }
-    if (outside) {
-        await page.mouse.move(x, dir > 0 ? g.y + g.height + 12 : Math.max(2, g.y - 12), { steps: 12 })
-    }
-    await page.mouse.up()
-}
+//dragRow(真滑鼠拖曳: 按住第 from 列 a 欄之把手 → 分段移動到第 to 列 → [移回/移出表格] → 放開)見 tools/dragLib.mjs
 
 //每案: [代號, 說明, 起點列, 終點列, 是否移出表格, 預期畫面列序(原列索引), 預期終止回呼('end' 或 'leave'), 預期 indFrom、indTo]
 let cases = [

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-tw">
+<head>
+    <meta charset="UTF-8" />
+    <title>rowDragFilter</title>
+    <script src="../../node_modules/vue/dist/vue.min.js"></script>
+    <script src="../../dist/w-aggrid-vue.umd.js"></script>
+</head>
+<body style="margin:0; padding:10px;">
+    <!-- 宿主頁: 列拖曳(kpRowDrag)與 filterall、表頭過濾之互動, 及拖曳寫回後元件內部 rows 與 opt.rows 之同步(e2e-rowDragFilter.test.mjs)
+         拖曳、表頭過濾輸入由測試以真滑鼠鍵盤操作; 拖曳途中改 filterall 或表頭過濾由測試經 vm 方法執行(模擬使用端於拖曳期間改動, 真滑鼠按住中無法另操作輸入框)
+         window.__rd 記錄各拖曳回呼之收到值與回呼內同步讀取之結果; 回呼內另可依 window.__cbPaste 同步呼叫 pasteText -->
+    <div id="app">
+        <w-aggrid-vue id="d1" ref="d1" style="width:600px;" :height="230" :opt="opt.d1" :filterall="filterall"></w-aggrid-vue>
+        <div style="height:200px;">下方空白區(供拖曳時游標離開表格)</div>
+    </div>
+    <script>
+        Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
+
+        //rows: a 為列識別(逐筆相異且可拖曳)、b 可編輯(逐筆相異)、k 為過濾分組(偶數列 p、奇數列 q, 供 filterall 取多列子集)、note 不在 keys 內
+        let mkRows = function() {
+            let rows = []
+            for (let i = 0; i < 5; i++) {
+                rows.push({ a: `a${i}`, b: `b${i}`, k: i % 2 === 0 ? 'p' : 'q', note: `n${i}` })
+            }
+            return rows
+        }
+        window.__orig = mkRows()
+        window.__origRows = window.__orig.slice()
+
+        window.__cbPaste = false
+        window.__rd = { enter: [], end: [], leave: [], change: [], rowsChange: 0, dataUpdated: 0, inCb: null }
+        let rec = function(name) {
+            return function(indFrom, indTo, row, rows) {
+                window.__rd[name].push(JSON.parse(JSON.stringify({ indFrom: indFrom, indTo: indTo, row: row, rows: rows })))
+            }
+        }
+        //dlOrder, 回呼內同步呼叫 downloadData 所得二維陣列之 a 欄列序(略過表頭列)
+        let dlOrder = function(comp) {
+            let mat = comp.downloadData({ fileName: 'inCb.xlsx' })
+            return mat.slice(1).map(function(r) { return r[0] })
+        }
+        let onChange = function(indFrom, indTo, row, rows) {
+            rec('change').apply(null, arguments)
+            let comp = window.__vm.$refs.d1
+            //回呼內同步讀取: 元件內部 rows(vo.rows)、opt.rows、getNowData、downloadData 所見之列序, 及 vo.rows 與 opt.rows 是否為同一陣列
+            window.__rd.inCb = {
+                voOrder: comp.rows.map(function(r) { return r.a }),
+                optOrder: window.__vm.opt.d1.rows.map(function(r) { return r.a }),
+                nowOrder: comp.getNowData().map(function(r) { return r.a }),
+                dlOrder: dlOrder(comp),
+                sameRef: comp.rows === window.__vm.opt.d1.rows,
+            }
+            if (window.__cbPaste) {
+                //回呼內同步貼上: 寫入畫面第 0 列之 b 欄
+                comp.pasteText('ZZ', 0, 'b')
+            }
+        }
+
+        window.__vm = new Vue({
+            el: '#app',
+            data: function() {
+                return {
+                    opt: {
+                        d1: {
+                            keys: ['a', 'b'],
+                            kpRowDrag: { a: true },
+                            kpCellEditable: { a: false, b: true },
+                            kpHeadFilterType: { a: 'text', b: 'text' },
+                            rows: window.__orig,
+                            rowDragEnter: rec('enter'),
+                            rowDragEnd: rec('end'),
+                            rowDragLeave: rec('leave'),
+                            rowDragChange: onChange,
+                            rowsChange: function() {
+                                window.__rd.rowsChange++
+                            },
+                        },
+                    },
+                    filterall: '',
+                }
+            },
+            methods: {
+                //reset, 計數歸零
+                reset: function() {
+                    let rd = window.__rd
+                    rd.enter.length = 0
+                    rd.end.length = 0
+                    rd.leave.length = 0
+                    rd.change.length = 0
+                    rd.rowsChange = 0
+                    rd.dataUpdated = 0
+                    rd.inCb = null
+                },
+                //attach, 對 ag-grid 掛 rowDataUpdated 計數(ag-grid 載入數據之次數)
+                attach: function() {
+                    let api = this.$refs.d1.getApi()
+                    api.addEventListener('rowDataUpdated', function() {
+                        window.__rd.dataUpdated++
+                    })
+                },
+                setFilterall: function(s) {
+                    this.filterall = s
+                },
+                //setHead, 表頭過濾(元件之 setHeadFilter)
+                setHead: function(key, value) {
+                    return this.$refs.d1.setHeadFilter(key, value)
+                },
+            },
+        })
+    </script>
+</body>
+</html>

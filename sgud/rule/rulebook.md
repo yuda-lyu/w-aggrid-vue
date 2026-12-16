@@ -36,12 +36,13 @@
 | R20 | 過濾狀態以同步之 getFilterModel 取得;filterChange 每次變更恰 1 次、表格不存在不發 | 無 |
 | R21 | 標頭容器被程式單獨捲動時,資料區須捲到相同位置 | 無 |
 | R22 | 元件自寫之資料寫入路徑一律經 isCellEditable 判斷,語意同 ag-grid 之 colDef.editable | 無(uploadData 整表載入刻意不套,主控 2026-10-28 裁示維持) |
-| R23 | 元件寫回 opt.rows 時保留列之全部欄位(列拖曳、貼上);只有整表載入(uploadData)依 opt.keys 提取 | 無(filterall 時列拖曳寫回僅顯示子集,待裁示,第 6 節 #21) |
+| R23 | 元件寫回 opt.rows 時保留列之全部欄位(列拖曳、貼上);只有整表載入(uploadData)依 opt.keys 提取;filterall 生效時關閉列拖曳並守門寫回;寫回後 vo.rows 與 opt.rows 同步為同一新陣列 | 無 |
 | R24 | opt.localeText:覆寫表格文字之字典,先查覆寫字典、查無再走內建字典 | 無 |
 | R25 | 數據列數大於 0 而顯示列數為 0(過濾使然)時顯示覆蓋層,預設開啟;與 ag-grid 原生覆蓋層互不干擾 | 無(宿主 hideOverlay 後不自動重現,第 6 節 #24) |
 | R26 | 根節點 `state` 屬性(showing → shown)表示淡入是否結束;淡入期間根節點尺寸改變者,於淡入結束且尺寸穩定後 `refreshCells({ force: true })` 一次再落定 | 無(淡入結束後才發生之尺寸變化不補繪,第 6 節 #25) |
 | R27 | 隱形捲軸(瀏覽器捲軸寬為 0)時橫向捲軸改占位排列,不疊在資料列之上 | 無(直向隱形捲軸仍疊在資料區右緣 16px,實測後不改,第 6 節 #26) |
 | R28 | 診斷輸出(console)一律經單一出口 `diagOf`(wsemi getDiag):預設只印固定詞彙、鍵名、值之形狀與錯誤摘要,不印資料值、錯誤訊息原文與堆疊;`opt.logDetail`、`opt.funLog` 供使用端還原細節或關閉 | 無(範例碼 `src/App*.vue` 之 console 屬宿主端示範,不在 dist,刻意不套) |
+| R29 | 置頂/置底列(`genRowsPinnTop`、`genRowsPinnBottom`)於表內全部數據之內容或列序、或產生函數本身改變時,一律由單一函數 `syncRowsPinn` 依當下 `vo.rows` 重算,各至多一次;產生函數改為 null 時清除 | 無(就地改列內欄位值而無通知者無從偵測,已知不修,PN6) |
 
 ## 1. 共通規則
 
@@ -383,10 +384,50 @@
 - **判定:缺陷,非設計**.證據:①JSDoc(`opt.rows`、`opt.kpRowDrag`)與 README 皆未宣告只留 keys,`opt.rows` 之定義為「各列為物件,內含各欄位 keys 之值」(未禁止多餘欄位);②ag-grid 原生列拖曳(`rowDragManaged`)只重排節點,資料物件不重建,應用端之列物件完整保留;③元件另一寫回 opt.rows 之路徑(pasteText)保留全欄(R22:寫入落在 `node.data`,`set(vo, 'opt.rows', vo.rows)`);④該提取為重用 `getNowData`(供回呼之 `rows` 引數)之副作用,註解(原 F:1069)之意圖只是「讓外面數據同步新列序」;⑤回呼 `rowDragEnd/Leave/Change` 之 `row` 引數為 `node.data`(完整列),`rows` 引數卻只含 keys,同一回呼內不一致.
 - **規則**:
   1. 元件寫回 `opt.rows` 之路徑,除整表載入(uploadData:取代或附加,「寫入時只保留 opt.keys 之欄」已載於 JSDoc)外,一律寫回原列物件(`node.data`),不得依 `opt.keys` 提取、不得複製成新物件.
-  2. 列拖曳:`getNodeRows(api)`(F 模組層,`forEachNode` 之 `node.data`,順序同 `getNowData`)取得 `rowsFull`,於 `agRowDragEnd`/`agRowDragLeave` **呼叫端回呼之前**取得(回呼可能已銷毀表格),傳給 `triggerRowDragChange` 之第 5 參數,`set(vo, 'opt.rows', rowsFull)`.
+  2. 列拖曳:`getNodeRows(api)`(F 模組層,`forEachNode` 之 `node.data`,順序同 `getNowData`)取得 `rowsFull`,於 `agRowDragEnd`/`agRowDragLeave` **呼叫端回呼之前**取得(回呼可能已銷毀表格),傳給 `triggerRowDragChange` 之第 4 參數(2026-12-15 ag157b 起為 `(indFrom, indTo, row, rowsFull)`,原第 4 參數 `rows` 已不傳,寫回後之 `rows` 於內部重取,見規則 8);寫回之值為 `mergeRowDragRows(cur, rowsFull)`(以寫回當下之 `opt.rows` 為基準,只重排兩邊共有之列,見規則 8),**不再**是 `rowsFull` 本身.
   3. 回呼(`rowDragEnd`、`rowDragLeave`、`rowDragChange`)之 `rows` 引數維持 `getNowData()`(依 keys 提取之副本),`row` 為被拖曳之整列;行為不變,JSDoc(`opt.kpRowDrag`)已載.
   4. `indFrom === indTo`(原位放開)不寫回、不觸發 `rowDragChange`(既有行為,RD7 守護).
-- **單一擁有者**:F 模組層 `getNodeRows`(220);列拖曳之寫回只在 `triggerRowDragChange`(1081).
+  5. **filterall 生效時關閉列拖曳**(原第 6 節 #21,2026-12-15 ag157 解除):`filterall !== ''`(computed `hasFilterall`,與 `filterRows` 過濾數據同一條件之單一判斷)時,template 以 `:suppressRowDrag="hasFilterall"` 綁給 ag-grid,拖曳把手隱藏、不可拖曳,清空後恢復.成因:`filterall` 生效時給 ag-grid 之 `rowData` 為過濾後之子集,`getNodeRows`(`forEachNode`)只含該子集,寫回會使 `opt.rows` 遺失被隱藏之列.綁定於執行期即時生效(ag-grid-community 31.3.4 `main.esm.mjs:16742` 之 `addManagedPropertyListener("suppressRowDrag")` → `workOutVisibility` `16748-16756`,`neverDisplayed = shouldPreventRowMove && !hasExternalDropZones || suppressRowDrag`);表頭過濾、排序、群組生效時 ag-grid 自行隱藏把手(`shouldPreventRowMove`,`18430-18444`,實測 RF4),元件不另處理.
+  6. **寫回守門**:拖曳開始後、放開前 `filterall` 才變為非空者,ag-grid 之 `doManagedDrag` 只檢查 `shouldPreventRowMove`(`18497-18503`),不檢查 `suppressRowDrag`,故拖曳不被中止;`triggerRowDragChange` 開頭以 `hasFilterall` 守門,生效中不寫 `opt.rows`、不觸發 `rowDragChange`;`rowDragEnd`、`rowDragLeave` 照常於其前觸發(End 與 Leave 兩路徑皆守,RF2、RF3).**界線為終止回呼觸發當下之 `filterall`,不是滑鼠放開之時點**:Leave 於游標移出表格之當下即觸發並寫回,其後(仍按住滑鼠)才使 `filterall` 非空者不追溯——列序已寫回、`rowDragChange` 已觸發 1 次,放開時無任何回呼(RF7 釘住;外審 #5 指出原文字以「放開前」為界與實作不符,已改文字,行為不改;`triggerRowDragChange` 之原始碼註解與 `kpRowDrag` JSDoc 之「放開前」已於 2026-12-15 ag157b 一併改為「終止回呼觸發當下」).
+  7. **寫回後同步 `vo.rows`**(原第 6 節 #22,2026-12-15 ag157 解除):`triggerRowDragChange` 於 `set(vo, 'opt.rows', rs)` 之後、`rowDragChange` 之前以 `vo.rows = rs`(`rs` 為規則 8 之寫回結果;ag157 時為 `rowsFull`)使內部 rows 與 `opt.rows` 為同一新陣列;`changeOpt` 其後之 `vo.rows = vo.opt.rows` 為同參照不再通知,故不多觸發 `rowsChange` 或 ag-grid 載入數據(RS1、RS2 斷言各恰 1 次,修前即 1 次).修前 `vo.rows` 待 Vue 下一次更新才跟上,回呼內同步之 `pasteText` 取舊 `vo.rows` 並以之 `set(vo, 'opt.rows', rows)`,把拖曳後之列序覆寫回舊序,`downloadData`(讀 `vo.rows`)得舊列序.
+  8. **寫回以終止回呼之後之 `opt.rows` 為基準,只重排兩邊共有之列**(原已知限制①②③,2026-12-15 ag157b 主控裁示解除):
+     - 定義:`cur` = 於終止回呼(`rowDragEnd`/`rowDragLeave`)**之後**讀取之 `opt.rows`;`full` = ag-grid 節點列序(`rowsFull`,回呼之前取得);共有列 = 兩邊皆有之同一列物件(以參照比,非欄位值).
+     - 結果 = `cur` 之複本,共有列所占之各位置依 `full` 之次序重新填入(`src/components/mergeRowDragRows.mjs` 之 `mergeRowDragRows`,線性時間與空間;重複之同一列物件依出現次數計〔multiset〕,不多列不少列);使用端於拖曳期間或回呼內新增之列(非共有列)留在原位置;已自 `cur` 移除之列不復原;兩邊完全相同(拖曳期間使用端未動數據)時結果逐位等於 `full`,即修前行為.
+     - 被拖曳之列已不在 `cur`(使用端刪除該列,或整批換成新物件)時**不寫回、不觸發 `rowDragChange`、不輸出 console**;`rowDragEnd`、`rowDragLeave` 照常觸發.
+     - `rowDragChange` 之 `rows` = 寫回後列序依**當下** `opt.keys`(有效時;否則取終止回呼觸發前之 `vo.keys` 複本 `keysBefore`〔`slice()`,因 `changeOpt` 令 `vo.keys` 與 `opt.keys` 為同一陣列,宿主於回呼內就地清空或改 `opt.keys` 會連帶改到 `vo.keys`,若回頭取 `vo.keys` 即得被改後之值;外審 #2,RW13 釘住〕)之投影(同 `getNowData`:各列 `cloneDeep` 後 `pickRowsByKeys`);`indTo` = 被拖曳之列於寫回後陣列之位置(寫回後 `rs[indTo]` 即該列者沿用 ag-grid 之顯示位置,故拖曳期間使用端未動數據時四個引數同修前,既有 RD、RS、PN10 斷言不變;否則取 `rs.indexOf(row)`,例如列數位移或拖曳中 ag-grid 已重新載入而 `indTo` 過時);`indFrom` 仍為 ag-grid 之 Enter 位置.終止回呼(`rowDragEnd`/`rowDragLeave`)收到之 `rows` 維持回呼前之投影(行為不變).
+     - End 與 Leave 共用 `triggerRowDragChange`(單一實作);`hasFilterall` 守門(規則 6)與 `indFrom !== indTo` 閘門(規則 4)不變.
+     - **已知邊界**:①宿主於回呼內整個換 `opt` 物件(非其 `rows`)時,`vo.opt` 須待下一次 Vue 更新才換,寫回仍作用於舊 `opt` 物件,無從偵測;②同一列物件於 `opt.rows` 內出現多次時,`indTo` 取第一次出現之位置(`rs[indTo] === row` 成立者沿用 `indTo`);③就地 `push`/`splice` 使主表與 `opt.rows` 不一致為既有限制(R29 規則 6),寫回結果依 `opt.rows`(含就地改動),不改此限制;④原已知限制②(拖曳途中 `filterall` 先非空再清空並立即終止,`rowsFull` 理論上取自子集)之**資料遺失面**因 `cur` 基準而解除——`full` 為子集時只重排共有列、其餘列留原位,不遺失任何列(UM11);其時序(`hasFilterall` 已為 false)仍為真滑鼠不可達而不實測;⑤`mergeRowDragRows` 以 `Map`(SameValueZero)比對,元素為物件時即參照比較;若元素為原始值,`+0` 與 `-0` 視為同一(列之合法型別為物件,UM10 只釘住非物件元素不拋錯、不亂序,不處理此細節;外審 #5,不改);⑥`indTo` 取被拖曳之列於**寫回後陣列**之位置,而非 ag-grid 節點之位置:宿主於回呼內改動列(如移動、插入),又於同一回呼內同步以位置參數呼叫 ag-grid(如 `ensureIndexVisible`、`getDisplayedRowAtIndex`)時,位置以寫回後陣列為準,與 ag-grid 尚未重新載入之節點位置不同(外審 #6;依 2026-12-15 ag157b 主控裁示之 `indTo` 定義暫維持,已列入該輪報告之需裁示);⑦RW1(拖曳中換成「原列 + 新增」之新陣列)之精確期望建立在 ag-grid-community 31.3.4 對已銷毀之拖曳節點回報過時 `rowIndex`(End 為 2、Leave 為 5)之行為上,升級 ag-grid 後須重驗該案之數字.
+     - **測試**:`test/unit-rowDragMerge.test.mjs` UM1–UM11 共 11 案(純函式:兩邊相同、僅新增、僅移除、增刪並存、無共有、重複、空與無效輸入、非物件元素、隨機資料對拍參考解〔種子固定,含重複與增刪〕、10 萬列〔UM9:被移動之 100 列須取自未被移除之中段,使共有列次序確實異於 `cur`,並以「前提」斷言守住——外審 #7:原案之移動列取自被移除之前段,共有列次序恰同 `cur`,函數回傳 `cur.slice()` 亦通過〕、`full` 為子集);`test/e2e-rowDragData.test.mjs`(宿主頁 `test/pages/rowDragData.html`,拖曳為真滑鼠,途中之資料變更由宿主 vm 方法執行、終止回呼內之變更由 `window.__act` 於回呼內執行)13 情形 × End/Leave = 26 案:RW1 拖曳中換成「原列物件 + 新增一列」之新陣列(ag-grid 重新載入;逐位斷言 `opt.rows` 為宿主新陣列之列序〔原列 R0~R4 後接新增列 N〕、畫面、`rowDragChange` 恰 1 次且 `indFrom`=0、`indTo`=R0 於寫回後陣列之位置、`rows` 為該列序之投影、`rowsChange` 與 ag-grid 載入各 2 次,並以前提斷言「終止事件之 `ind` 異於 0」守住 ag-grid 31.3.4 回報過時 `rowIndex` 之行為,見已知邊界⑦;外審 #1 指出原版只斷言不變式,太弱)、RW2 拖曳中就地 push、RW3 拖曳中就地移除非被拖曳列、RW4 拖曳中就地移除被拖曳列(不寫回)、RW5 回呼內換成「原列 + 新增」之新陣列、RW6 回呼內就地 push、RW7 回呼內換成不含某列之新陣列、RW8 回呼內換成不含被拖曳列之新陣列(不寫回)、RW9 回呼內整批換成全新物件(不寫回)、RW10 回呼內自行寫入已排好之陣列(含新增列)、RW11 回呼內改 `opt.keys`、RW12 回呼內改 `opt.keys` 為含巢狀物件欄 `o`,且 `rowDragChange` 內修改其 `rows` 之巢狀值(`rows` 須為深複本,`opt.rows` 內各原列物件不受影響)、RW13 回呼內就地清空 `opt.keys`(`opt.keys.splice(0)`,使 `opt.keys` 無效且與 `vo.keys` 為同一陣列:`rowDragChange` 之 `rows` 沿用回呼前採用之 keys;外審 #2);RW8、RW9(不寫回之案)另斷言 `opt.rows` 仍為宿主所給之那一個陣列(`window.__hostArr`,不得被複製後寫回;外審 #3),RW4、RW8、RW9 斷言 `ctx.logs` 為空(規則 8:不輸出 console;`assertNoErrors` 只擋 error,外審 #3);每案斷言 `opt.rows` 之物件身分與次序、列數、`rowDragChange` 次數與引數、畫面 a 欄、`rowsChange` 與 ag-grid 載入數據次數、無 console error.
+- **規則 8 與 `agReady` 保護之修前紅與變異**(2026-12-15 ag157b):
+  - **修前紅**(以本輪開始前之 dist 副本跑新測試):e2e-rowDragData **首版 24 案(RW1–RW12)全紅**〔外審後新增之 RW13 另於修正外審 #2 之前之 dist 跑,2 案皆紅〕——RW1_end 之 `indTo` 為過時之 ag-grid 顯示位置、RW1_leave 見被拖曳列重複(R0 出現 2 次、共 7 列)、RW2–RW10 之 `opt.rows` 物件身分與次序不符(寫回蓋掉宿主之變更、丟新增列或復原已刪列)、RW11、RW12 之 `rowDragChange` 之 `rows` 為回呼前之投影(未依當下 `opt.keys`);e2e-pinnedRows PN22、PN23 紅(表格維持透明、`isReady` 為 false)、PN24 綠(保留案,見變異 P22/P23).
+  - **純函式變異**(`mergeRowDragRows.mjs`,主控之 mutcheck 工具,UM1–UM11):首輪 75 個變異擊殺 64、存活 11(5 個為「兩邊相同時提早回傳」之等價捷徑變異,改寫碼移除該捷徑使其不再產生;6 個為索引邊界變異,僅 `undefined` 元素可觀察,補 UM10〔非物件元素〕、UM11〔`full` 為 `cur` 之子集〕);改寫後重跑 **57/57 擊殺**.
+  - **接線變異**(對 dist 之壓縮執行碼逐點字串取代,每處須恰命中 1 次,跑對應測試後還原並核對雜湊;注意 dist 內另有一份 `.vue` 原文於樣式 sourcemap 之 `sourcesContent`,取代該份無效——首版執行器因此對必殺之對照變異亦存活,已改以壓縮碼為錨點並加 `--check` 預先核對命中次數):**終版 22 點(M1–M20、P22、P23;e2e-rowDragData 26 案版),21 擊殺、1 等價(M15)**.歷程:首輪(外審前,17 點 M1–M15、P22、P23,e2e-rowDragData 22 案版)15 擊殺、2 存活,M11 補 RW12 後擊殺、M15 判為等價;外審 #1–#4 後新增 M16–M20,且 #2 之 src 改動使重建後 dist 之混淆名稱全變,**整批重寫錨點重跑**;**M17、M18 於該批次無效**——`--grep 'RW4|RW8|RW9'` 之 `|` 被 `cmd.exe` 當管線,mocha 以離開碼 255 結束而未產生報告,執行器卻記為「KILLED(1/0)」;改 `RW[489]_` 後單獨重跑得 KILLED(6/6).下表之「失敗數/總數」為終版:
+
+    | 變異 | 說明 | 擊殺之案(失敗數/總數) |
+    |---|---|---|
+    | M1(對照) | 寫回直接用 `full`,不以 `cur` 為基準 | RW1_leave、RW2、RW3、RW5、RW6、RW7、RW10(13/26) |
+    | M2 | 不核對被拖曳之列仍在 `cur` | RW4、RW8、RW9(6/26,斷言 `rowDragChange` 次數) |
+    | M3 | `cur` 於終止回呼之前讀取 | RW5、RW7、RW8、RW9、RW10(10/26) |
+    | M4 | `rowDragChange` 之 `rows` 用回呼前之投影 | RW1_leave、RW2、RW3、RW5、RW6、RW7、RW10、RW11、RW12(17/26) |
+    | M5 | `agReady` 移除 `try/finally` 保護 | PN22、PN23(2/3,表格不落定為 `shown`) |
+    | M6 | 保護吞掉錯誤(`catch {}`) | PN22、PN23(2/3,console error 恰 1 次:得 0) |
+    | M7 | `indTo` 一律用 ag-grid 之 `indTo` | RW1、RW3_leave、RW7_leave、RW10(6/26) |
+    | M8 | `rows` 之投影用 `vo.keys` | RW11、RW12、RW13(6/6,該三案 End/Leave) |
+    | M9 | 寫回後不同步 `vo.rows` | RS1、RS2、RS3(3/19,跑 e2e-rowDrag 與 e2e-rowDragFilter) |
+    | M10 | 移除 filterall 生效中不寫回之守門 | RF2、RF3(2/19) |
+    | M11 | `rows` 之投影不 `cloneDeep`(巢狀值與 `opt.rows` 共用) | 首輪 0/22 **存活**(無案含巢狀值於 keys 內且於回呼內修改之);補 RW12 後 RW12_end、RW12_leave(2/2)擊殺 |
+    | M12 | `finally` 內缺 `isReady = true` | PN22、PN23、PN24(3/3) |
+    | M13 | `finally` 內缺 `opacity = 1` | PN22、PN23(2/3,斷言就緒流程之動作皆已完成) |
+    | M14 | `finally` 內缺 `watchFade()` | PN22、PN23(2/3,`state` 不落定) |
+    | M15 | `finally` 內缺 `pinnSnap.seen = vo.rows` | 存活 0/3,**判為等價**(冗餘寫入):`changeOpt` 於首次渲染即排入 `$nextTick(syncRowsPinnByOpt)`,該函數無條件先寫 `sn.seen`,其後之 `agReady` 進入 `finally` 時 `seen` 已等於 `vo.rows`;探測 5 個場景(一般初始化、置頂產生函數拋錯、`mounted` 內換 `opt.rows`、`mounted` 內換產生函數、兩者並換)進入 `finally` 時 `seen === vo.rows` 皆為真,終態之置頂/置底與有無該行無關;修改 `vo.rows` 之各處(`changeOpt`、寫回、貼上)除 `changeOpt` 外皆在就緒之後.保留該行以維持修前之動作次序(派工規定無拋錯時順序與次數不變) |
+    | M16 | `agReady` 捕捉錯誤後自行 `console.error`(錯誤不交給 Vue;外審 #4) | PN22、PN23(2/3,`Vue.config.errorHandler` 收到原錯誤恰 1 次:得 0) |
+    | M17 | 被拖曳之列不在 `cur` 時不通知,但把 `cur` 複製成新陣列寫回(外審 #3) | RW4、RW8、RW9(6/6,`rowsChange` 次數與 `opt.rows` 仍為宿主所給之同一陣列) |
+    | M18 | 被拖曳之列不在 `cur` 時輸出 `console.log`(外審 #3) | RW4、RW8、RW9(6/6,`ctx.logs` 為空) |
+    | M19 | 兩邊列序逐位相同時不寫回、不觸發 `rowDragChange`(外審 #1,RW1 之鑑別力) | RW1_end(1/26,`rowDragChange` 恰 1 次);Leave 之節點序含被拖曳列兩次,不屬「兩邊相同」故不受此變異影響 |
+    | M20 | `opt.keys` 無效時沿用 `vo.keys` 而非回呼前副本(外審 #2 修正前之寫法) | RW13(2/2) |
+    | P22 | 置頂已套用之產生函數不記入快照 | PN24(1/1,斷言換產生函數後各重算一次且僅改 filterall 不再算) |
+    | P23 | 置底已套用之產生函數不記入快照 | PN24(1/1,同上) |
+- **單一擁有者**:F 模組層 `getNodeRows`(274);列拖曳之寫回只在 `triggerRowDragChange`(1314);列序合併之純函式只在 `mergeRowDragRows`(`src/components/mergeRowDragRows.mjs`);filterall 生效之單一判斷為 computed `hasFilterall`.
 - **盤點**:
   - 寫回站點:同 R22 之「寫入站點」指令(5 筆:1081 列拖曳〔已套,保留全欄〕、1846 pasteText〔已套,原列〕、3206 uploadData〔刻意依 keys 提取〕)
   - 提取站點:`git grep -nE "pickRowsByKeys\(" -- src/components/WAggridVue.vue`(定義 1 + 回呼與公開方法用 getDisplayData、getNowData、uploadData;**不得**有任何 `set(vo, .opt\.rows., <提取結果>)` 之列拖曳或貼上路徑)
@@ -399,7 +440,12 @@
   - **穩定性**:擴充為 9 格後,本檔連跑 6 次(單檔 3 次、與他檔同跑 1 次、全套 `--parallel` 1 次、首次)皆 9 passing,0 失敗;擴充前 7 格版與 e2e-pasteText、api-pasteText 合跑 5 次皆 15 passing.
   - **變異**(重建 dist 跑本檔,還原後與變異前逐位元相同):D1 全部寫回改用提取後 `rows`;D2 僅 End 路徑用 `rows`;D3 僅 Leave 路徑用 `rows`;D4 回呼之後才取 `rowsFull`;D5 `getNodeRows` 改複製列(`cloneDeep`);D6 原位放開也寫回(取消 `indFrom !== indTo`).各變異被偵測之格見該輪報告.
   - 方向(下/上)× 終止路徑(End/Leave)四格全列;RD2、RD4 斷言 leave 回呼恰 1 次、end 回呼 0 次(確走 Leave 路徑),RD1、RD3 反之
-- **未涵蓋**:filterall 生效時之列拖曳(第 6 節 #21,待裁示);列拖曳後置頂/置底列不重算(#23)與回呼內同步 pasteText(#22);表頭過濾(非 filterall)生效時之列拖曳(`forEachNode` 含被過濾掉之節點,資料不會缺,未實測);同一次拖曳中移出表格後又移回再放開(Leave 後 End,兩者共用 `iRowDragEnter`,未實測);缺欄之列(修前被提取補成 `''`,修後保持缺欄,見第 8 節);多於 3 列之表.
+  - **filterall 與同步測試**(2026-12-15 ag157):`test/e2e-rowDragFilter.test.mjs`(宿主頁 `test/pages/rowDragFilter.html`,共用拖曳 act `test/tools/dragLib.mjs`)10 格(RF1–RF7、RS1–RS3),拖曳與表頭過濾輸入全為真滑鼠鍵盤;拖曳途中改 filterall 或表頭過濾由宿主 vm 方法執行(真滑鼠按住中無法另行輸入):
+    - 修前 HEAD 之 dist 紅 6 格:RF1(filterall 非空時把手全隱藏、真滑鼠按住原把手處拖曳不觸發任何回呼且 `opt.rows` 不變、清空後把手恢復可拖曳;修前 3 個可見把手)、RF2、RF3(拖曳途中 filterall 變非空後於表格內放開、移出表格放開:`rowDragEnd`/`rowDragLeave` 仍 1 次、`rowDragChange` 0 次、`opt.rows` 5 列為原列物件;修前 `rowDragChange` 仍觸發)、RS1、RS2(End、Leave 路徑:回呼內同步讀 `vo.rows`、`opt.rows`、`getNowData`、`downloadData` 皆為新列序且 `vo.rows === opt.rows`;修前 `vo.rows` 為舊列序)、RS3(回呼內同步 `pasteText`:`opt.rows` 與畫面維持新列序、貼上值落在畫面第 0 列;修前 `opt.rows` 被覆寫回舊序).
+    - 修前後皆綠 4 格(釘住既有行為,原註記「表頭過濾時未實測」已實測):RF4(表頭過濾以真鍵盤輸入後把手隱藏、清除後恢復且可拖曳)、RF5、RF6(拖曳途中 `setHeadFilter` 後放開:`opt.rows` 仍 5 列且為原列物件之排列〔物件身分,各原列恰 1 次〕,`forEachNode` 含被過濾掉之節點;列序由 ag-grid 之節點順序決定,不斷言——外審 #8 指出原版排序後才比欄值、未驗物件身分,已補身分斷言,列序仍無法判定)、RF7(Leave 寫回後才使 filterall 非空:不追溯,見規則 6);RS1、RS2 之 `rowsChange` 與 `rowDataUpdated` 各恰 1 次於修前即成立.
+    - **變異**(2026-12-15 ag157;對 dist 副本字串取代,跑 e2e-rowDragFilter 與 e2e-rowDrag,每項還原並核對雜湊;本輪編號 D1_noSuppress 起,與上列 2026-10-28 之 D1–D6 無關):D1 移除 `:suppressRowDrag` → RF1 紅;D2 移除寫回守門 → RF2、RF3 紅;D3 只移除 End 守門 → RF2 紅;D4 只移除 Leave 守門 → RF3 紅;D5 移除 `vo.rows` 同步 → RS1–RS3 紅;D6 `vo.rows` 指派為副本 → RS1、RS2 紅;D7 `vo.rows` 同步移到回呼之後 → RS1–RS3 紅;D8 寫回之列改為複製物件(外審 #8 之情境)→ RD1–RD4、RD9、RF5、RF6、RF7、RS1–RS3 紅(11 案);8 項全數擊殺.D1–D7 於 RF7 與 RF5/RF6 之物件身分斷言補入前執行,D8 於其後.
+    - **原已知限制①②③**(2026-12-15 ag157 外審〔#1、#6、#9、#10〕列為修前即有之行為,本輪原不改)**已於 2026-12-15 ag157b 解除,見規則 8**:①終止回呼內宿主換 `opt.rows`、或拖曳進行中就地 `push`/`splice` 列時,終止寫回曾以回呼前/當下取得之 grid 節點為準而蓋掉宿主新資料、丟掉新增列、復原已刪列(實測修前 e2e-rowDragData 24 案全紅,RW1_leave 另見被拖曳列重複,見上「修前紅與變異」)→ 改以寫回當下之 `opt.rows` 為基準只重排共有列;②拖曳途中 `filterall` 先非空再清空並立即終止而 `rowsFull` 取自子集:資料遺失面因同一基準解除(UM11),時序面仍為真滑鼠不可達;③終止回呼內改 `opt.keys` 時 `rowDragChange` 之 `rows` 仍為回呼前之提取 → 改為寫回後列序依當下 `opt.keys` 重取(RW11).
+- **未涵蓋**:同一次拖曳中移出表格後又移回再放開(Leave 後 End,兩者共用 `iRowDragEnter`,未實測);缺欄之列(修前被提取補成 `''`,修後保持缺欄,見第 8 節);多於 5 列之表;filterall 生效時列拖曳之覆蓋層與 `noRows` 交互(R25 之覆蓋層規則不受影響,未另測).置頂/置底列於列拖曳後之重算已由 R29 涵蓋.
   - **有排序時**:ag-grid 於排序生效時隱藏拖曳把手(實測 `.ag-row-drag` 帶 `ag-hidden`,探測腳本 `probeEdge.mjs` s1;腳本留存於主控任務資料夾 `dnow/20261028054319/agent-out/agv-run03-evidence/scripts/`,repo 內不留),使用者無法拖曳,故不測;`forEachNode` 之順序與 `getNowData` 同(R04),拖曳可達之情況下(無排序)等於畫面列序.
   - **回呼內銷毀表格**:`rowsFull` 於呼叫端回呼之前取得,RD9 驗(宿主於 `rowDragEnd` 內 `getApi().destroy()` 後,`opt.rows` 仍依新序且保留全欄與原列物件;銷毀後 ag-grid 對已銷毀 api 印 warning 為既有限制 #16);變異 D4(回呼後才取列)令 RD9 紅.
   - **回呼引數可變性**:`rowDragEnd`、`rowDragLeave`、`rowDragChange` 收到之 `rows` 為副本(`getNowData()`),修改它**不再**影響寫回之 `opt.rows`(修前同一陣列物件隨後被寫入 `opt.rows`,宿主若曾在 `rowDragEnd` 內就地改動 `rows` 以改變最終列序,現已無效;屬未載於文件之偶然管道,JSDoc 現明載為副本);`row` 為 `node.data`(原列物件),修改它會改到 `opt.rows` 內之同一物件(修前 `opt.rows` 為提取後之新物件,改 `row` 不影響之).
@@ -524,6 +570,57 @@
 - **穩定性**:修正後 dist 整檔連跑 6 次(綠燈驗證 1 次 + `mutate.mjs` 連跑 5 次,每次全新 mocha 行程)皆 15 passing、0 failing;其後僅改測試檔之案號標籤與逾時訊息(無斷言變動),終版再單檔連跑 3 次(各 15 passing)並於全套 `npm test --lock` 內跑 1 次(`--parallel` 負載下,15 passing),終版合計 4 次、前版 6 次執行 0 失敗(0/10;樣本小,僅證明未見偶發失敗);全套結果見 state.md.
 - **升版影響(對使用端)**:捲軸寬為 0 之環境(無頭瀏覽器、浮動捲軸)下,有橫向捲動之表格資料區高度少 16px(同有實體捲軸時之版面);各專案以無頭瀏覽器產製之 e2e 標準圖,凡拍到有橫向捲軸之表格者底部列位置會改變,須重產;有實體捲軸之瀏覽器(一般 Windows Chrome)不受影響.**本套件無 `test/pics`**(標準圖未產製,7.4),故無標準圖須重產.
 - **來源**:2026-11-02 Gitea issue #54(使用端);主控派工 ag284(橫向修正 + 直向同型問題查核;不限平台、不加 `:not(.ag-apple-scrollbar)`;README 不改).
+
+### R29 置頂/置底列於表內全部數據或產生函數改變時,一律由單一函數依當下 vo.rows 重算
+
+- **成因(原第 6 節 #23,2026-12-15 ag157 解除)**:修前置頂/置底列只於表格就緒(`agReady`)與儲存格編輯(`agCellChange`,僅置底)時重算,換 opt、換 `opt.rows`、貼上、上傳、列拖曳、換產生函數等其餘途徑皆不重算,產生函數之輸出(依列序、內容或列數取值者)隨之過時;產生函數改為 null 時亦不清除舊列.
+- **規則**:
+  1. **單一函數**:F `syncRowsPinn(force)`(F:3173)為重算之唯一入口,依當下 `vo.rows`(表內全部數據,非 filterall 過濾後之子集)呼叫 `setRowsPinnTop`、`setRowsPinnBottom`;置頂與置底各至多重算一次,先置頂後置底.
+  2. **何時重算**(時序一律在 `rowsChange` 之後,同修前 `agCellChange` 之既有時序):`agReady` 首次(強制)、`agCellChange`(強制,置頂置底皆算,修前只算置底)、`agRowDataUpdated`(ag-grid 載入或更新數據之後:換 opt、換 `opt.rows` 新陣列、貼上、上傳、列拖曳)、`syncRowsPinnByOpt`(`changeOpt` 之 `$nextTick`:ag-grid 不通報者——就地改 `opt.rows`〔push、splice 等,列序或各列參照改變〕、換產生函數;opt.rows 已指到新陣列者讓位給 `agRowDataUpdated`,維持 rowsChange 先於重算).
+  3. **何時不重算**:全部數據(列陣列參照、各列參照與列序,快照 `pinnSnap`)與產生函數皆同於上次重算、且未被標記待重算(`pinnDirty`,貼上就地改欄位值時標記)者略過——filterall 改變時 ag-grid 之 `rowDataUpdated` 照常觸發 `rowsChange`,但數據未變,不重算(修前即如此,PN18 釘住).
+  4. **產生函數改變**:以參照比對,各側各自判斷;null → 函數、函數 → 他函數只重算該側;函數 → null 以 `clearRowsPinn` 清除該側(只清除本元件先前套用者:先前未套用過任何產生函數、現亦無者不動 `pinnedTopRowData`/`pinnedBottomRowData`).
+  5. **產生函數拋錯**:同修前,不吞——錯誤隨 ag-grid 事件由 Vue 之事件處理記為 console error(PN20),該次不更新快照,下一次改變再重算;置頂拋錯時置底該次不算(同修前 `agReady`).
+  6. **已知不修**:就地改列內欄位值(`rows[i].b = x`)而未經儲存格編輯、貼上、換列者,Vue 2 對無相依處之屬性賦值不通知、ag-grid 亦無事件(主表同樣不更新),元件無從得知,不重算(PN6);其後任一被通報之改變重算時依當下 `vo.rows`,已含該改動.就地 push、splice 時主表因 ag-grid 以參照比對 `rowData` 而不更新(既有限制),但置頂/置底依當下 `vo.rows` 重算(PN4、PN5),二者此時可能不一致——如需主表同步,呼叫端應換 `opt.rows` 為新陣列.
+  7. **已知限制(錯誤路徑與罕見時序,2026-12-15 ag157 外審;①已於 ag157b 解除,②–⑦未改程式;逐項處置見報告)**:①**初始資料使產生函數拋錯**(**已於 2026-12-15 ag157b 解除**):修前 `agReady` 於 `vo.syncRowsPinn(true)` 拋出而中斷,`opacity`、`isReady` 未設,表格維持透明且其後事件皆因未就緒而返回(修前 `agReady` 內之 `setRowsPinnTop` 即同樣中斷,非 ag157 引入;外審 #2).解除:`agReady` 以 `try { vo.syncRowsPinn(true) } finally { … }` 包住,`finally` 內依序執行原有之 4 個動作〔`vo.pinnSnap.seen = vo.rows`、`vo.opacity = 1`、`state === 'showing'` 時 `vo.watchFade()`、`vo.isReady = true`;無拋錯時順序與次數同修前,本版元件無另行之 ready 回呼〕,錯誤**照常往外傳**(Vue 之事件處理記為 console error 恰 1 次,不吞、不重複),其後換數據照常重算(規則 5).測試 PN22(置頂產生函數於初始化拋錯,呼叫次數 [1,0])、PN23(置底於初始化拋錯,[1,1],置頂已先成功),皆斷言 `opacity` 1、`state` shown、`isReady` true、console error 恰 1 次、其後 `swapRows` 各重算 1 次,並以測試頁之 `Vue.config.errorHandler`(記錄後原樣重拋,故 console error 仍恰 1 次)斷言**錯誤確實交給 Vue 恰 1 次**(`info` 為 `'v-on handler'`、已帶元件實例;ag157b 外審 #4:原只看 console error,吞掉錯誤後以其他途徑印出者亦會通過);②**單側拋錯後快照停在上一批**:置頂已更新而置底拋錯時,其後僅改 `filterall` 之 `rowDataUpdated` 會把同一批列再判為變更,置頂多算一次、置底再拋(規則 5 之推論:該次不更新快照;外審 #3);③**`filterall` 生效中就地增列**:`filterRows` 另產生子集陣列使 ag-grid 之 `rowData` 參照改變而有 `rowDataUpdated`,但 `syncRowsPinnByOpt`(`$nextTick`)可能先重算,重算次數仍為 1(其後比對相同不再算),只是早於 `rowsChange`(外審 #4);④**產生函數於執行中就地增列**:快照於兩側皆算完後才取,會掩蓋該次置頂結果已過時(病態用法,外審 #7);⑤**函數改為 null 一律清除該側**,含宿主以 `setGridOption('pinnedTopRowData', …)` 自行換入之列(元件只記得曾套用過產生函數;外審 #11);⑥**兩次相鄰之 opt 更新間資料事件尚未送達**時,第二次補算可能早於該批新列之 `rowsChange`,是否發生取決於 Vue 包裝層之事件派送,無法判定(外審 #12);⑦**宿主之 `rowsChange` 拋錯**會跳過同一事件處理內其後之 `syncRowsPinn`(`agRowDataUpdated`、`agCellChange` 皆然,修前 `agCellChange` 之置底同樣;外審 #13).
+- **單一擁有者**:F `syncRowsPinn`;`setRowsPinnTop/Bottom` 為其呼叫之底層(單側呼叫產生函數並套用,記錄已套用之函數於 `pinnSnap`)、`clearRowsPinn` 為清除.
+- **盤點**:
+  - 產生函數之呼叫只在 `setRowsPinnTop`、`setRowsPinnBottom`:`git grep -nE "vo\.genRowsPinn(Top|Bottom)\(" -- src/components/WAggridVue.vue`(2 筆);兩者只由 `syncRowsPinn` 呼叫:`git grep -nE "setRowsPinn(Top|Bottom)\(" -- src/components/WAggridVue.vue`(定義 2 + 呼叫 2)
+  - 重算觸發站點:`git grep -nE "syncRowsPinn(ByOpt)?\(" -- src/components/WAggridVue.vue`(程式 5 筆:`agRowDataUpdated`、`agCellChange`、`agReady` 各 1 筆呼叫 `syncRowsPinn`,changeOpt 之 `$nextTick` 呼叫 `syncRowsPinnByOpt` 1 筆,`syncRowsPinnByOpt` 內呼叫 `syncRowsPinn` 1 筆;另有 1 筆為 `syncRowsPinn` 內之註解,共 6 行命中)
+  - `pinnDirty` 之標記站點:`git grep -n "pinnDirty" -- src/components/WAggridVue.vue`(created 初始化、pasteText 標記、syncRowsPinn 讀與清)
+- **站點**(改變途徑 × 置頂/置底,逐格實測;「修前」為 2026-12-15 HEAD dist 實測,「修後」為本輪 dist,各格對應一案):
+
+| 改變途徑 | 修前置頂 | 修前置底 | 修後 | 測試 |
+|---|---|---|---|---|
+| 儲存格編輯(真鍵盤) | 過時 | 正確 | 各 1 次 | PN1 |
+| 換整個 opt | 過時 | 過時 | 各 1 次 | PN2 |
+| opt.rows 指到新陣列 | 過時 | 過時 | 各 1 次 | PN3 |
+| 就地 push | 過時 | 過時 | 各 1 次(無 rowsChange) | PN4 |
+| 就地 splice(取代一列) | 過時 | 過時 | 各 1 次(無 rowsChange) | PN5 |
+| 就地改列內欄位值 | 過時 | 過時 | **已知不修**(0 次,見規則 6);其後通報之改變含該改動 | PN6 |
+| 貼上(真鍵盤) | 過時 | 過時 | 各 1 次 | PN7 |
+| 上傳取代(真點擊+選檔) | 過時 | 過時 | 各 1 次 | PN8 |
+| 上傳附加 | 過時 | 過時 | 各 1 次 | PN9 |
+| 列拖曳(真滑鼠) | 過時 | 過時 | 各 1 次 | PN10 |
+| 置頂產生函數 null → 函數 | 過時 | 正確 | 置頂 1 次、置底 0 次 | PN11 |
+| 置頂產生函數 函數 → null | 過時(不清除) | 正確 | 清除置頂、置底不動(0 次) | PN12 |
+| 置頂產生函數 函數 → 他函數 | 過時 | 正確 | 置頂 1 次、置底 0 次 | PN13 |
+| 置底產生函數 null → 函數 | 正確 | 過時 | 置底 1 次、置頂 0 次 | PN14 |
+| 置底產生函數 函數 → null | 正確 | 過時(不清除) | 清除置底、置頂不動 | PN15 |
+| 置底產生函數 函數 → 他函數 | 正確 | 過時 | 置底 1 次、置頂 0 次 | PN16 |
+| 換整個 opt 且新 opt 無產生函數 | 過時 | 過時 | 兩側皆清除(0 次) | PN17 |
+| filterall 改變(數據未變) | 正確 | 正確 | 不重算(0 次),修前即如此 | PN18 |
+| filterall 生效中儲存格編輯 | 過時(實測) | 同 PN1 之置底機制(`agCellChange` 以 `vo.rows` 重算;該案於置頂斷言先紅,置底未另測) | 各 1 次,依全部 4 列非子集 | PN19 |
+| 產生函數拋錯 | — | — | 錯誤記為 console error 不被吞,其後改變仍正常重算 | PN20 |
+| 貼上重算後僅改 filterall(數據未變) | 過時(貼上不重算) | 過時 | 貼上各 1 次;其後改 filterall 不再重算(待重算標記已清除),0 次 | PN21 |
+| 初始資料使置頂產生函數拋錯(agReady) | 就緒流程中斷:表格 opacity 維持 0、`isReady` 為 false、`state` 不落定、其後換數據不重算 | 同(置底該次未呼叫) | `agReady` 以 `try/finally` 完成其餘動作(opacity 1、state shown、isReady true),錯誤記為 console error 恰 1 次,呼叫次數 [1,0],其後 `swapRows` 各重算 1 次 | PN22 |
+| 初始資料使置底產生函數拋錯(agReady) | 置頂已套用;其餘同上中斷 | 同上中斷 | 同上;呼叫次數 [1,1],置頂列保留、置底無列 | PN23 |
+| 置頂、置底產生函數皆換過(各重算 1 次)後僅改 filterall | 不重算(PN24 於修前即綠;其用途為守護「已套用之產生函數記入快照」,見變異 P22/P23) | 同 | 不重算(0 次),仍為 C、D 之結果 | PN24 |
+
+- **測試**:`test/e2e-pinnedRows.test.mjs`(宿主頁 `test/pages/pinnedRows.html`,網址參數 `init=boomTop|boomBottom` 使初始資料令置頂/置底產生函數拋錯,供 PN22、PN23)PN1–PN24(PN6 為已知不修,無案);儲存格編輯、貼上、列拖曳、上傳為真滑鼠鍵盤(上傳為真點擊後以 `filechooser` 餵檔,同 e2e-upload-matrix),換 opt、換 rows、就地變更、換產生函數、改 filterall 為宿主端資料變更(無對應之使用者介面操作)由宿主 vm 方法執行;每案斷言畫面置頂/置底儲存格文字、各產生函數呼叫次數(靜止窗 700ms 後)與事件時序(`rowsChange` 先於置頂、置頂先於置底).產生函數之輸出含全部數據依序(置頂)與反序(置底)之 a:b,故列序、內容、列數任一改變輸出即不同(逐筆相異).
+  - **修前紅**(2026-12-15,HEAD dist):21 格 **20 紅 1 綠**;綠者為 PN18(filterall 改變本即不重算).
+  - **變異**(2026-12-15 ag157;`.vue` 不在 mutcheck 範圍,對 dist 副本做字串取代〔每處須恰出現 1 次〕,跑 e2e-pinnedRows,每項結束還原並核對雜湊;名稱 P1–P23 為本輪另編,與 R23 之 D1–D6 無關):23 項(+P3b)**全數擊殺**——去掉各觸發站點之重算(`agReady` P1、`agRowDataUpdated` P2、`agCellChange` P3/P3b〔只置底＝修前行為〕、貼上標記 P4、`changeOpt` 補算 P5)、補算不讓位 P6、只比陣列參照不比各列與列序 P14、重算先於 `rowsChange` P16、置頂/置底各多算一次 P17/P18、去重關閉 P13、強制重算 P15、數據或產生函數之改變被忽略 P7–P10、函數改 null 不清除 P11/P12、拋錯被吞 P19、快照不更新 P21、標記不清除 P20;**P20 首跑存活**(原 20 格無「貼上後再改 filterall」案),補 PN21 後擊殺;P18 首跑因取代錨點寫錯未執行,修正後重跑擊殺;**P22、P23(已套用之產生函數不記錄)原為非特異擊殺**:每次 `agRowDataUpdated` 皆判為函數改變而重算、表格不靜止,於首案 `beforeEach` 之 `waitGridIdle` 逾時,其後各案未執行;2026-12-15 ag157b 補 PN24(兩側產生函數皆換過後僅改 filterall,呼叫 0 次)後,P22、P23 由 PN24 之「呼叫 0 次」斷言特異擊殺(實跑 2026-12-15:P22、P23 各 1/1 失敗,失敗之案為 PN24_swapGensThenFilterall,訊息「換產生函數後各重算一次」;逐點變異表見 R23 規則 8 之「修前紅與變異」,另含 M5、M6、M12–M15 對 `agReady` 保護之變異).
+  - **50000 列整批換數據(修前 vs 修後,headless Chromium,各 7 次取中位數、2 輪)**:無產生函數 154/150 對 150/148 ms(同量級);有產生函數 149/161 對 167/161 ms(+0~18 ms,為各一次產生函數呼叫與設值),產生函數呼叫恰每次換數據各 1 次;filterall 改變(數據未變)產生函數 0 次呼叫,耗時 97~108 ms 同修前.
+- **未涵蓋**:`kpRowDrag` 以外之列重排途徑(排序、群組不影響 `vo.rows`,不重算);置頂/置底列自身之編輯與貼上(`opt.rows` 不含衍生列;pasteText 自置頂/置底列起貼為既有邊界,第 6 節 #20 ①);ag-grid 未通報之 `rowData` 參照更換(元件不使用).
 
 ## 3. 下載
 
@@ -669,9 +766,9 @@
 | 18 | (已修正,2026-10-28 agv-run03,見 R23;原載:列拖曳排序後 `opt.rows` 只保留 `opt.keys` 之欄位,不在 keys 內之欄位如供 editable 函數判斷之旗標 `ro` 隨之消失)——判定為缺陷(資料遺失),改為寫回保留全欄之原列物件 | 修前實測(探測:拖曳後 `{a,b,c,ro,note}` 變 `{a,b,c}`);e2e-rowDrag RD1–RD5 修前紅、修後綠 | 已解除,不再歸呼叫端 |
 | 19 | 貼上時自編輯器開啟中之儲存格按 Ctrl+V:ag-grid 編輯器先提交瀏覽器原生貼入之文字,再由 pasteText 判斷與覆寫,故 editable 函數看到的是提交後之資料(實測:e9 之 b 於 a0 唯讀,單擊 a0 後 Ctrl+V `X\t2` 得 `X|2|c0`;Escape 離開編輯器後再貼得 `X|b0|c0`) | 2026-10-28 實測(PT13 驗編輯器未開之路徑,PT15 為編輯器開啟之路徑) | ag-grid 編輯器 + 元件鍵盤路徑;JSDoc 已載;主控 2026-10-28 裁示維持現行 |
 | 20 | 貼上之既有邊界(外審 terra 2026-10-28 讀碼指出,本輪未實測、未改):①自置頂/置底列之儲存格按 Ctrl+V,keydown 之 `rowIndex` 為釘選列索引,pasteText 以之當主列畫面索引,貼入同索引之普通列;②左右固定欄同時存在時,固定欄分區以單一旗標處理,從某固定欄貼多欄可能跳到另一側固定欄;③未傳起點欄且畫面首欄為隱藏或固定欄時,預設起點在隱藏/固定判斷之後才指定,整批不貼;④field 含點(巢狀路徑)時 ag-grid 讀巢狀值而貼上寫入字面鍵;⑤貼上資料不等長時,短列缺欄寫成 undefined,首列較短時後續列多餘欄被截;⑥`rows` 內多列為同一物件時 transaction 重複命中第一個節點;⑦kpColSpan 逐列跨欄時,被跨度蓋住之欄(畫面無該列之儲存格)仍會被寫入(未實測) | 外審 terra;①②③⑤為讀碼確認 | 既有行為,與 editable 無涉(①之判斷對象與寫入對象同為普通列,無回歸) |
-| 21 | filterall 生效時列拖曳,`opt.rows` 被寫成顯示中之子集(被 filterall 隱藏之列從 `opt.rows` 消失):`rowData` 為過濾後之子集,`triggerRowDragChange` 寫回的是子集之新列序(修前修後相同,與欄位保留無涉) | 2026-10-28 agv-run03 實測(探測腳本 `probeDrag2.mjs`/`probeFilterall.html`,留存於 `dnow/20261028054319/agent-out/agv-run03-evidence/scripts/`:4 列、filterall 顯示 2 列,拖曳後 `opt.rows` 剩 2 列);R23 | **待裁示**(範圍外未修):修法須定隱藏列之放置規則(例如維持在原相對位置),屬行為決定 |
-| 22 | 在 `rowDragChange` 回呼內**同步**呼叫 `pasteText`:`opt.rows` 已寫成新列序,但 `vo.rows` 要待 Vue 下一次更新才同步(`changeOpt` 之 `vo.rows = vo.opt.rows`),pasteText 取到舊 `vo.rows` 並以之 `set(vo, 'opt.rows', rows)`,把拖曳後之列序覆寫回舊序(畫面為新序,宿主 `opt.rows` 為舊序;貼入之值仍落在畫面被判斷之列) | 2026-10-28 agv-run03 實測(探測腳本 `probeEdge.mjs` s2,留存處同 #21:拖曳後 `getNowData` 為 a1、a2、a0,宿主 `opt.rows` 為 a0、a1、a2);外審 terra 讀碼提出;修前修後相同 | 呼叫端:回呼內改於下一個 tick(`$nextTick`)再呼叫 pasteText;範圍外未修 |
-| 23 | 置頂/置底列(`genRowsPinnTop`、`genRowsPinnBottom`)只於表格就緒(`agReady`:F:1318、1321)與儲存格值變更(`agCellChange`:置底,F:1283)時重算,列拖曳後不重算;產生器若依列序取值(如取第一列),拖曳後置頂/置底列過時(依總和等與列序無關者不受影響) | 讀碼確認(外審 terra 提出;未實測);修前修後相同 | 呼叫端或待裁示;範圍外未修 |
+| 21 | (已修正,2026-12-15 ag157,見 R23 規則 5、6;原載:filterall 生效時列拖曳,`opt.rows` 被寫成顯示中之子集,被 filterall 隱藏之列從 `opt.rows` 消失)——改為 filterall 非空時以 `suppressRowDrag` 關閉列拖曳(把手隱藏、清空後恢復),拖曳開始後 filterall 才變非空者放開時不寫回、不觸發 `rowDragChange`(`rowDragEnd`、`rowDragLeave` 照常) | 2026-10-28 agv-run03 實測;修前 e2e-rowDragFilter RF1(3 個可見把手)、RF2、RF3(`rowDragChange` 仍觸發)紅,修後綠 | 已解除;行為決定(隱藏列之放置規則)改為不允許在 filterall 生效時拖曳,不需放置規則 |
+| 22 | (已修正,2026-12-15 ag157,見 R23 規則 7;原載:`rowDragChange` 回呼內同步呼叫 `pasteText`,取到舊 `vo.rows` 並以之回寫 `opt.rows` 而把拖曳後列序覆寫回舊序;`downloadData` 讀 `vo.rows` 亦得舊列序)——改為寫回後 `vo.rows = rowsFull`,回呼內同步所見皆為新列序 | 2026-10-28 agv-run03 實測;修前 e2e-rowDragFilter RS1、RS2、RS3 紅,修後綠(`rowsChange`、ag-grid `rowDataUpdated` 各仍 1 次) | 已解除,呼叫端不需改於 `$nextTick` 呼叫 |
+| 23 | (已修正,2026-12-15 ag157,見 R29;原載:置頂/置底列只於表格就緒與儲存格值變更(僅置底)時重算,列拖曳等其餘改變途徑不重算而過時)——改為單一函數 `syncRowsPinn` 於 17 條改變途徑重算(逐格實測見 R29) | 修前實測(探測腳本逐途徑 × 置頂/置底):17 途徑中 16 途徑至少一側過時,僅 filterall 改變本即正確;e2e-pinnedRows 修前 19 紅 1 綠(PN18)、修後 20 綠 | 已解除;就地改列內欄位值而無通知者(PN6)為已知不修,見 R29 |
 | 24 | 過濾 0 筆覆蓋層(R25)之限制:①呼叫端經 `getApi().hideOverlay()` 隱藏後,過濾狀態未改變前不會自動重現(下一次 `modelUpdated`,即過濾、數據更新或排序,才重新判斷);②載入中/noRows 種類以 DOM 類名判斷(`.ag-overlay`、`ag-hidden`、`.ag-overlay-loading-wrapper`、`.ag-overlay-no-rows-wrapper`;ag-grid 31.3.4 無公開之覆蓋層狀態查詢),ag-grid 升版時須重驗(e2e-overlay OV16、OV17、OV29;主控 2026-10-30 裁定接受此限制並維持文件);③ag-grid 之 NoRowsOverlay 於 `setTimeout` 內才取文字,故 `noRowsToShow` 之文字取決於「取文字當下」之表格狀態(狀態在顯示與取文字之間改變,以取文字當下為準);呼叫端自行 `api.showNoRowsOverlay()` 且資料非空而顯示列為 0 時,文字亦為過濾 0 筆文字;④`localeText` 字串不代入 `${variable}` 佔位(內建字典亦同);⑤`modelUpdated` 經 ag-grid-vue 非同步送達(`setTimeout(0)`):表頭過濾使然之 0 列且宿主以 `applyTransaction`/`setGridOption('rowData')` 換數據時,ag-grid 於 `rowDataUpdated` 先隱藏,覆蓋層要到下一個 macrotask 才補顯示(經 opt 換數據者於同一 flush 後之 microtask 補顯示,實測列數、覆蓋層無中間態;外審讀碼推論前者可能閃一幀,未實測);⑥外審 sonnet(讀碼推論)另指出 `bOwnOverlay` 語意為「曾顯示過」而非「現在仍是我們的」:ag-grid 於 `rowDataUpdated` 隱藏我們之覆蓋層而我們尚未同步之一個 macrotask 內,若宿主恰好手動 `showNoRowsOverlay()`,會被誤隱藏,機率極低,未處理 | e2e-overlay OV16、OV17、api-localeText AL5;讀碼(ag-grid-community.js:19454–19463 NoRowsOverlayComponent、49782–49846 OverlayService) | ag-grid 31.3.4 + 呼叫端;範圍外未修 |
 | 25 | 淡入補繪與 `state`(R26)之限制:①只涵蓋表格建立後淡入期間(含淡入結束後等待尺寸穩定)內發生之根節點尺寸改變;淡入結束(state 為 shown)之後才發生之尺寸變化不補繪(issue #31 之觸發條件須在淡入進行中,`delay=1500` 組穩定);②淡入期間尺寸有改變時自訂 cell-render slot 之儲存格因 `refreshCells({ force: true })` 被重建一次(JSDoc 已載);③`state` 只反映淡入與補繪,不代表數據已載入完成;④淡入落定之判斷依賴 `Element.getAnimations()`,不支援者(舊瀏覽器)視為無進行中之過場,以外層 div 自身任一過場事件即結束(可能早於 opacity 淡入結束);⑤`refreshCells` 重繪後之畫面與「容器不帶過場」相同係以 Chromium(Playwright 1.63,確定性旗標與預設旗標)逐 byte 驗證,其他瀏覽器之字形光柵未驗 | e2e-fadeState FD7、FD12;最小重現(證據夾 `batch-*.tsv`) | 設計限制;範圍外未修 |
 | 26 | 直向隱形捲軸(捲軸寬為 0 之環境,如浮動捲軸、無頭瀏覽器)仍以 `position:absolute; right:0; z-index:10` 疊在資料區右緣 16px(`ag-grid.css:1447-1451`、`1476-1482`),其容器攔截滑鼠:最右欄之儲存格距右緣 16px 內之部分(含填滿儲存格寬度之按鈕之右側)點不到,事件由直向捲軸容器接走.**實測**(2026-11-02 ag284,e2e-invisibleScrollbar IS14):欄寬 60px 之最右欄、按鈕填滿儲存格內容區(儲存格右內距 12px),捲到最右時按鈕右緣距資料區右緣 12px,其右側 4px 落在直向捲軸(793~809)內,按鈕中央可點(最上層為按鈕)、右緣 2px 處最上層為 `div.ag-body-vertical-scroll-container`,真滑鼠點該處不觸發按鈕.**不改之原因**(IS15 與探測 `probe3`/`probe4` 之實測):直向改為占位(`position:relative`)可讓出 16px(資料區 782px、直向捲軸 793~809、表頭與資料欄左緣仍對齊),但橫向捲軸(全寬 798px)之捲動範圍不變:最大可捲量 722 對資料區之 738,橫向捲軸捲到最右時最後一欄右緣超出資料區右緣 16px 被裁切(按鈕右側 4px 被裁掉,比原本「看得到點不到」更差);ag-grid 對實體捲軸以橫向捲軸右側間隔加直向捲軸寬度補償(`setFakeHScrollSpacerWidths`,同檔 47797-47813),隱形時 `getScrollbarWidth()` 為 0 故無補償;以 `:has()` 對橫向捲軸補 16px 右內距(`.ag-root:has(.ag-body-vertical-scroll.ag-scrollbar-invisible:not(.ag-hidden)) .ag-body-horizontal-scroll{padding-right:16px}`)使兩者範圍數值相等(738),但捲到最右時仍夾在 722(ag-grid 另有以全寬計之上限,未再追查)且依賴 `:has()`(舊瀏覽器不支援),故不採用.**影響面**:只在「最右欄距右緣 16px 內有互動內容」且「有垂直捲動量」時發生(無垂直捲動量時直向捲軸 `ag-hidden`,IS14 前置);本專案(使用端)未觀察到受影響之按鈕.**替代作法(未採用,待裁示)**:①呼叫端於最右欄加 16px 以上之右內距或留一欄空白欄;②日後若 ag-grid 升版提供隱形直向捲軸之占位排列(含橫向範圍補償),再比照 R27 處理並改 IS14、IS15 | e2e-invisibleScrollbar IS14、IS15;探測 `tmp/ag284/probe2.mjs`~`probe5.mjs`(結案已清,數值載於本欄與報告) | ag-grid 31.3.4;範圍外未修,維持文件 |
@@ -693,7 +790,8 @@
 | 過濾、覆蓋層、localeText | e2e-filters、e2e-overlay、api-localeText、unit-getLangText、e2e-examples-overlay |
 | 診斷輸出(console;任何 `logUseDefault`、`logUseDefaultOpt`、`logErr`、`logFixed`、`diagOf` 之改動;新增或改動任一 console 站點) | unit-diagSites、api-consoleNoValues、e2e-consoleNoValues,另依站點所在功能跑其既有格:e2e-showKeys、e2e-upload-matrix、e2e-download-extended(R01 之 log 斷言)、e2e-overlay、api-localeText(R24、R25)、e2e-display-slots(R10)、e2e-pasteEditable(R22)、e2e-fadeState(R26)、e2e-filters(R20)、e2e-lifecycle(R19);改 `test/pages/consoleNoValues.html` 或 `test/tools/consoleCapture.mjs` 者跑前三者 |
 | 淡入、`state` | e2e-fadeState、e2e-examples-state |
-| 貼上、列拖曳 | e2e-pasteText、api-pasteText、e2e-pasteEditable、e2e-rowDrag |
+| 貼上、列拖曳(含 filterall 與列拖曳之互動、寫回後之 vo.rows 同步、寫回以終止回呼後之 opt.rows 為基準〔R23 規則 8〕、置頂/置底列之重算與 `agReady` 之錯誤保護) | e2e-pasteText、api-pasteText、e2e-pasteEditable、e2e-rowDrag、e2e-rowDragFilter、e2e-rowDragData、unit-rowDragMerge、e2e-pinnedRows |
+| 變異驗證 `.vue` 之接線(`mergeRowDragRows.mjs` 以 mutcheck:`--files src/components/mergeRowDragRows.mjs --test-files test/unit-rowDragMerge.test.mjs`) | `.vue` 不在 mutcheck 範圍,對 dist 之**壓縮執行碼**逐點取代(非 `sourcesContent` 內之原文,見 R23 規則 8),先跑一個必殺之對照變異,跑完核對 dist 雜湊 |
 | 範例(`src/App*.vue`)、`docs/examples`、`test/tools/exampleBuild.mjs` | unit-appExamples、e2e-examples-* |
 | `test/tools/e2e-setup.mjs`、`e2eLib.mjs`、建置設定 | 全套 |
 
@@ -718,7 +816,11 @@
 | e2e-pasteText | e2e | 4 | pasteText.html(真滑鼠單擊 + 真鍵盤 Ctrl+V,頁內無貼上按鈕) | R13 |
 | api-pasteText | api | 4 | pasteTextApi.html(宿主按鈕呼叫公開方法 pasteText) | R13 |
 | e2e-pasteEditable | e2e | 14 | pasteEditable.html | R22 |
-| e2e-rowDrag | e2e | 9 | rowDrag.html(真滑鼠拖曳列) | R23 |
+| e2e-rowDrag | e2e | 9 | rowDrag.html(真滑鼠拖曳列;拖曳 act 抽至共用之 `test/tools/dragLib.mjs`,斷言不變) | R23 |
+| e2e-rowDragFilter | e2e | 10 | rowDragFilter.html(真滑鼠拖曳列、真鍵盤於表頭過濾輸入;拖曳途中改 filterall 或表頭過濾由宿主 vm 方法執行;RF1–RF7、RS1–RS3) | R23(規則 5、6、7) |
+| e2e-rowDragData | e2e | 26 | rowDragData.html(真滑鼠拖曳列 0;拖曳途中之資料變更由宿主 vm 方法於 `afterMove` 掛鉤執行,終止回呼內之變更由 `window.__act` 於回呼內執行;13 情形 RW1–RW13 × End/Leave;每案斷言 `opt.rows` 之物件身分與次序、列數、`rowDragChange` 次數與引數、畫面欄、`rowsChange` 與 ag-grid 載入次數、無 console error) | R23(規則 8) |
+| unit-rowDragMerge | unit | 11 | `src/components/mergeRowDragRows.mjs`(node 直接載入,不起瀏覽器):UM1–UM11 兩邊相同、僅新增、僅移除、增刪並存、無共有、重複(multiset)、空與無效輸入、非物件元素、隨機對拍獨立參考解(固定種子)、10 萬列寬鬆上界、`full` 為子集 | R23(規則 8) |
+| e2e-pinnedRows | e2e | 24 | pinnedRows.html(儲存格編輯、貼上、列拖曳、上傳為真滑鼠鍵盤;其餘改變途徑由宿主 vm 方法執行;計數 `window.__cnt`、時序 `window.__ev`;查詢字串 `init=boomTop` 或 `init=boomBottom` 造產生函數於初始化拋錯;PN1–PN24,其中 PN22、PN23 為 `agReady` 之錯誤保護、PN24 為已套用之產生函數記入快照) | R29 |
 | unit-getLangText | unit | 3 | `src/components/getLangText.mjs`(node 直接載入,不起瀏覽器) | R24、R25 |
 | api-localeText | api | 7 | overlay.html(宿主按鈕呼叫 ag-grid 公開之 `getGridOption('getLocaleText')`,即元件交給 ag-grid 之文字掛鉤) | R24、R25 |
 | e2e-overlay | e2e | 31 | overlay.html(以 `?g=` 指定要建立之表;真鍵盤於表頭浮動過濾列與宿主搜尋框輸入、宿主按鈕更換 opt 與顯示載入中) | R24、R25 |
@@ -734,7 +836,7 @@
 | api-consoleNoValues | api | 73 | consoleNoValues.html(宿主按鈕呼叫元件公開方法;查詢字串 `fl`、`ld`、`extra` 造 opt.funLog、opt.logDetail 與其他鍵;fitColumns、triggerFilterChange、finishFade、寫檔 reject 之 catch 以替換該實例 api 或 `URL.createObjectURL` 之方法造成,屬 setup 例外):D_ 26 站預設輸出恰為預期且不含 CANARY 值與堆疊、console 無 wsemi 自行輸出(含 `write_fileNul`:wsemi 於診斷出口前拒絕,errType 為 string)、D2_ 2 格(寫檔類之預設輸出不含原生錯誤之訊息原文,原文取自同案例 funLog 之細節)、F_ 25 站 funLog 接線(label、safe 同預設,附細節;console 無本套件與 wsemi 輸出)、L_ 6 站 logDetail、N_ 6 空函數關閉(含寫檔類二站)、T_ 6 funLog 拋錯或回傳 rejected Promise 之容錯(含 write_fail)、X1 執行中變更 opt 即時生效、X2 同一頁連續三次寫檔失敗(拒絕 → NUL → 拒絕)errType 依序 TypeError、string、TypeError(取回之原因不跨次殘留) | R28(規則 5);R01、R03 |
 | e2e-consoleNoValues | e2e | 4 | consoleNoValues.html(表 tp;真滑鼠單擊起點格加真鍵盤 Ctrl+V 之貼上,其中一欄之 editable 函數拋含 CANARY 之錯誤):CNV-001 預設只印固定詞彙加 `{ colKey, errType }`、CNV-002 funLog、CNV-003 空函數、CNV-004 logDetail | R28;R22 |
 
-合計 619 格(2026-11-26 oag492k 新增 api-consoleNoValues 10〔write_fileNul 之 D/F/L/N 4、N_write_fail 1、T_write_fail 2、D2_ 2、X2 1〕、unit-hucre-limits 1、unit-diagSites 1 共 12 格,既有格之斷言加強〔wsemiOut、堆疊、原因〕但格數不變,全套實測見 state.md;前:607 格(2026-11-24 tag1 新增 unit-diagSites 8、api-consoleNoValues 63、e2e-consoleNoValues 4 共 75 格,既有 532 格之 console 期望字串依 R28 改寫但格數不變,全套 `npm test --lock` 實測 607 passing、0 failing,見 state.md;前:532 格(2026-11-02 ag284 新增 e2e-invisibleScrollbar 15 格,全套 `npm test --lock` 實測 532 passing、0 failing,既有 517 格皆未改動且全綠,見 state.md;前:517 格(2026-11-02 ag268 新增 unit-appExamples EXT1、EXT2 共 2 格,全套實測見 state.md);再前:515 格(2026-11-01 agg31 新增 e2e-fadeState 17、e2e-examples-state 2、unit-appExamples AX6 1 格,全套實測見 state.md);再前:495 格(2026-10-28 agv-run03 全套實測 444 passing;2026-10-30 agv-run01 新增 unit-getLangText 3、api-localeText 7、e2e-overlay 31,合計 41 格,全套實測 485 passing;同日 agv-run02 新增 unit-appExamples 6、e2e-examples-overlay 4,合計 10 格,全套實測 495 passing,見 state.md)))).格之代號為 `it()` 標題開頭(以代號 Grep 即得輸入與應然);同一代號只出現在一個檔.
+合計 690 格(2026-12-15 ag157b 新增 e2e-rowDragData 26、unit-rowDragMerge 11、e2e-pinnedRows PN22–PN24 共 3 格,共 40 格;全套 `npm test --lock` 實測 690 passing、0 failing、0 pending;前:650 格〔2026-12-15 ag157 新增 e2e-rowDragFilter 10、e2e-pinnedRows 21〕,再前:619 格(2026-11-26 oag492k 新增 api-consoleNoValues 10〔write_fileNul 之 D/F/L/N 4、N_write_fail 1、T_write_fail 2、D2_ 2、X2 1〕、unit-hucre-limits 1、unit-diagSites 1 共 12 格,既有格之斷言加強〔wsemiOut、堆疊、原因〕但格數不變,全套實測見 state.md;前:607 格(2026-11-24 tag1 新增 unit-diagSites 8、api-consoleNoValues 63、e2e-consoleNoValues 4 共 75 格,既有 532 格之 console 期望字串依 R28 改寫但格數不變,全套 `npm test --lock` 實測 607 passing、0 failing,見 state.md;前:532 格(2026-11-02 ag284 新增 e2e-invisibleScrollbar 15 格,全套 `npm test --lock` 實測 532 passing、0 failing,既有 517 格皆未改動且全綠,見 state.md;前:517 格(2026-11-02 ag268 新增 unit-appExamples EXT1、EXT2 共 2 格,全套實測見 state.md);再前:515 格(2026-11-01 agg31 新增 e2e-fadeState 17、e2e-examples-state 2、unit-appExamples AX6 1 格,全套實測見 state.md);再前:495 格(2026-10-28 agv-run03 全套實測 444 passing;2026-10-30 agv-run01 新增 unit-getLangText 3、api-localeText 7、e2e-overlay 31,合計 41 格,全套實測 485 passing;同日 agv-run02 新增 unit-appExamples 6、e2e-examples-overlay 4,合計 10 格,全套實測 495 passing,見 state.md))))).格之代號為 `it()` 標題開頭(以代號 Grep 即得輸入與應然);同一代號只出現在一個檔.
 
 ### 7.3 舊 tmp 驗收腳本之遷移(2026-10-06~07)
 
@@ -756,7 +858,7 @@
 ### 7.4 未測、靜態審查與已知缺口
 
 - **靜態審查(以盤點指令核對,無動態測試)**:R05(JSDoc 單一擁有者)、R06 與 R12 之單一擁有者、R08 之監聽成對移除、R19 與 R20 之站點全集.
-- **未驗**:R13 pasteText 之固定欄貼上規則(鍵盤 Ctrl+V 路徑已由 e2e-pasteText、e2e-pasteEditable 驗,2026-10-28);R23 之 filterall 時列拖曳(#21)、置頂置底列、回呼內銷毀表格;R20 第 3 項「取得過濾狀態後、發事件前之銷毀」(時序無法由 UI 決定,以程式碼核對);R03 之 fitColumns、triggerFilterChange 兩個 catch(表格可用時不拋錯,無法以操作觸發);1048576 列之檔讀回(只驗產檔,讀回需數十秒).
+- **未驗**:R13 pasteText 之固定欄貼上規則(鍵盤 Ctrl+V 路徑已由 e2e-pasteText、e2e-pasteEditable 驗,2026-10-28);R23 之回呼內銷毀表格(RD9 已驗);R20 第 3 項「取得過濾狀態後、發事件前之銷毀」(時序無法由 UI 決定,以程式碼核對);R03 之 fitColumns、triggerFilterChange 兩個 catch(表格可用時不拋錯,無法以操作觸發);1048576 列之檔讀回(只驗產檔,讀回需數十秒).
 - **標準圖(pixel 補強層)**:本套件未產製,渲染類之格(OC1、S 系列、FO 系列、AL-*)以 computed style 與幾何斷言;是否加標準圖待使用者裁示(第 9 節).
 
 ### 7.5 e2e 落地映射(對應全域技能 role-coder-for-test-e2e §3 契約)
@@ -801,6 +903,7 @@
 - **pasteText**(2026-10-28 agv-run03 解除原偏離):使用者貼上行為 e2e-pasteText(PT1–PT4)與 e2e-pasteEditable 全部走真滑鼠單擊起點格 + 真鍵盤 Ctrl+V(L1;單擊起點格取得焦點後 `keyboard.press('Control+V')`,實測第一次 Ctrl+V 即貼上,未見「keydown 先於 paste 事件而取到舊文字」之現象);公開方法 pasteText 之程式契約(位置參數:畫面列索引、欄 key)正名為 api-pasteText(PA1–PA4),以宿主按鈕呼叫元件方法(L3 點宿主按鈕,同官方範例 ex-pasteText 之用法),不掛 `e2e-` 前綴.鍵盤路徑與程式契約的偵測分工已以變異驗證:令 Ctrl+V 觸發條件失效 → PT1–PT4 紅而 PA1–PA4 綠;令隱藏欄不略過、唯讀欄照寫、忽略畫面排序 → 各令對應之 PT 與 PA 皆紅.貼上相關共用 helper(`cell`、`waitCellFocused`、`focusCell`、`pasteByKeyboard`、`hostRows`、`nowRows`、`waitRows`)在 `test/tools/e2e-setup.mjs`,e2e-pasteEditable、e2e-pasteText、e2e-rowDrag 共用,宿主頁須提供 `window.__vm.opt[表格 id]` 與 `window.__vm.$refs[表格 id]`.
 - **api- 層之落地**:本套件為元件庫,ag-grid 需真瀏覽器之 DOM,故 `api-` 測試仍於 Playwright 頁面內執行(不經使用者動作、以程式呼叫公開方法);launch 等契約同 e2e 檔.
 - **e2e-rowDrag**(2026-10-28):列拖曳全為真滑鼠(L2:`mouse.move/down/up`,按住 a 欄把手 `.ag-row-drag`、先移開 8px 才算開始拖曳、分段移到目標列、需要時續移出表格);頁內標記沿用 `window.__rd`(宿主回呼記錄)、`window.__vm.opt`;拖曳完成之訊號為 `rowDragChange` 回呼已觸發(寫回 `opt.rows` 之同一時點),再等表格靜止;「原位放開」(RD7)以 `rowDragEnd` 觸發後 500ms 觀察窗確認未多發 `rowDragChange`(負向斷言).
+- **e2e-rowDragFilter、e2e-pinnedRows**(2026-12-15 ag157):拖曳 act 共用 `test/tools/dragLib.mjs`(`dragRow`:把手依畫面由上而下排序後取第 from、to 個〔過濾、換數據後 ag-grid 列元素之 DOM 順序不等於畫面順序,不可直接 `nth`〕;`afterMove`、`beforeUp` 供拖曳途中執行宿主動作);**偏離(L6 之類)**:①拖曳途中改 filterall 或表頭過濾(真滑鼠按住中無法另行輸入)、②e2e-pinnedRows 之換 opt、換 rows、就地 push/splice/改欄位、換產生函數、改 filterall,皆為宿主端對 Vue 資料之變更(無對應之使用者介面操作),由宿主 vm 方法執行,為 setup 而非被測 act;被測之儲存格編輯、貼上、列拖曳、上傳、表頭過濾輸入皆走真滑鼠鍵盤.下載(回呼內 `downloadData` 觸發之下載)落 `test/_tmp/e2e-rowDragFilter/`,由該檔 `after` 清除.計數之斷言於各案靜止窗(700ms)後讀取,使重複重算現形.
 - **headerscroll**(R21):宿主頁以查詢字串切換標頭範本、釘選、寬度、欄數、列數(`head=default|slot|focusable&pin=1&w=&cw=&n=&rows=`);頁首以 `EventTarget.prototype.addEventListener/removeEventListener` 包裝記錄 `.ag-header-viewport` 上 scroll 監聽之註冊與移除(HS17 驗成對).HS9(`focus()`)、HS10、HS18(`scrollIntoView()`)之 act 為呼叫端程式觸發(L5),因其模擬的是呼叫端程式或瀏覽器自身之捲入可見,不是使用者操作;其餘 act 為 L2 真滑鼠(`mouse.click`、`mouse.wheel`)、L1 真鍵盤、L3 `locator.click`(HS1–HS8、HS11 之主觸發,即 issue #9 之重現路徑).`locator.click` 會先把目標捲入可見,故「真滑鼠點擊」格(HS12)改以座標點擊露出之部分,對照組(HS13)先以滾輪捲到完整可見.一致性判準 `alignedProblem`:標頭與資料區 scrollLeft 差 <1px、已渲染各欄標頭格與第 0 列儲存格左緣差 ≤0.5px(至少 3 欄含目標欄);補償於下一個畫面幀後才生效,以偵測等待(`pollUntil`,上限 3 秒)判定;「不得捲動」之負向斷言以 400ms 觀察窗.
 
 - **e2e-overlay / api-localeText**(2026-10-30,issue #26):宿主頁 `test/pages/overlay.html` 以查詢字串 `?g=o1,o5` 只建立所需之表(每格只載入要用的表);空表(無儲存格)之頁面以 `openPage(url, { minCells: 0 })` 開啟.act:過濾為真鍵盤於表頭浮動過濾列(`typeIntoFloatingFilter`,L1)與宿主搜尋框(click + `keyboard.type`,L1);宿主端動作為宿主按鈕(L3,其處理函數呼叫 `getApi().showLoadingOverlay()/hideOverlay()`、`setHeadFilter`/`clearHeadFilter`、更換 `opt`,同官方範例「按鈕呼叫元件方法」之用法,模擬宿主程式的行為);api-localeText 以宿主按鈕取文字掛鉤回傳(`window.__cases` 登錄案例,`runHostCase`).**ag-grid 載入中覆蓋層會攔截指標事件**(`.ag-overlay-loading-wrapper` 蓋住整個表含表頭,Playwright `locator.click` 逾時),故「載入中時過濾」只能由宿主按鈕呼叫 `setHeadFilter`(OV16、OV17),真鍵盤輸入只用於載入中隱藏後.**浮動過濾列輸入框無 placeholder**(`filterOoo` 只用於過濾彈窗),非覆蓋層鍵之覆寫以載入中覆蓋層之 `loadingOoo` 驗(OV5).**列數 0 之偵測等待**:ag-grid 以動畫移除列,覆蓋層文字出現時 `.ag-row` 的 DOM 可能尚未移除,斷言列數前先 `waitRowCount`;表頭過濾清除有防抖,列數本來就是 0 時以過濾模型為空作訊號(OV10).否定斷言(OV4、OV14、OV16、OV17、OV21)皆於終態達成後再觀察 300–700ms 短窗.
@@ -847,12 +950,13 @@ npm 最新為 2.1.5(2026-10-06 查).版本欄為該提交時 package.json 之值
 | 工作樹(未提交,2026-11-02 ag284) | **可見行為(版面)**:捲軸寬為 0 之環境(無頭瀏覽器、浮動捲軸之瀏覽器)下,有橫向捲動之表格,橫向隱形捲軸由疊在資料區底部 16px 之上改為占位排列,**資料區高度少 16px**(同有實體捲軸時之版面);捲到最下時最後一列不再被橫向捲軸蓋住,儲存格內按鈕可點.無橫向捲動者、有實體捲軸之瀏覽器、直向隱形捲軸(仍疊在資料區右緣 16px,第 6 節 #26)不變.使用端以無頭瀏覽器產製之 e2e 標準圖,凡拍到有橫向捲軸之表格者,底部列位置改變,升版後須重產(本套件無標準圖) | 修正、可見行為 | R27 |
 | 工作樹(未提交,2026-11-19 agv492i) | 相依 wsemi 升為 ^1.9.69(判斷函數只收原始值,包裝物件判為 false):下載 `sheetName` 為 `new String(...)` 時仍改用 'data' 並於 console 提示(不變),**提示中之無效值由 `boxed` 改為 `[object String]`**(依型態表示,同陣列、布林等非原始值);非字串原始值(`5`、`{}`、`null`)之處置不變 | 可見行為(相依) | R01、R16 |
 | 工作樹(未提交,2026-11-24 tag1) | **可見行為(console 輸出,R28)**:①本套件於 console 輸出之診斷訊息預設不再印使用端給予之值與錯誤訊息原文、堆疊:無效選項之提示由 `invalid <鍵>[<值>]` 改為 `invalid <鍵>` 加 `{ valueShape: '(string)' }`(型別、長度、鍵名之形狀),寫檔失敗與 fitColumns、triggerFilterChange、finishFade 之 catch 由印出錯誤本體改為 `{ errType, errCode? }`,貼上時 kpCellEditable 函數拋錯由 `kpCellEditable[<欄>] threw…: <訊息原文>` 改為 `kpCellEditable threw…` 加 `{ colKey, errType }`;②新增公開選項 `opt.logDetail`(true 時 console 改印遮罩後之細節)與 `opt.funLog`(函數時全部輸出只交給它,`() => {}` 即關閉);③已移除鍵之警告由 `console.warn` 改為 `console.log`(經 wsemi getDiag 之單一出口,其 level 無 warn);功能、畫面、無效選項之處置(用預設)、error 與 reject 值皆不變;依賴 console 文字之使用端日誌過濾須隨之調整(列表見報告) | 可見行為、新增 | R28、R01、R03、R10、R22 |
+| 工作樹(未提交,2026-12-15 ag157) | **可見行為(列拖曳與置頂/置底列)**:①`filterall` 非空字串時關閉列拖曳(拖曳把手隱藏,清空後恢復;原仍可拖曳且寫回只含過濾後之子集而使 `opt.rows` 遺失被隱藏之列);拖曳開始後、放開前 `filterall` 才變為非空者,放開時仍觸發 `rowDragEnd`/`rowDragLeave`,但不寫回 `opt.rows`、不觸發 `rowDragChange`;②列拖曳寫回後、觸發 `rowDragChange` 之前,元件內部 rows 與 `opt.rows` 為同一新陣列(原內部 rows 待 Vue 下一次更新才跟上),回呼內同步呼叫 `pasteText` 不再把列序覆寫回舊序、`downloadData` 得新列序;③置頂/置底列於換 opt、換 `opt.rows`、就地改 `opt.rows`、貼上、上傳、列拖曳、換產生函數時一律依當下表內全部數據重算(原只於表格就緒與儲存格編輯〔僅置底〕重算),儲存格編輯時置頂亦重算;產生函數改為 null 時清除置頂/置底列;**新增之產生函數呼叫**:使用端之 `genRowsPinnTop`/`genRowsPinnBottom` 於上列途徑多被呼叫(每次改變各一次),產生函數須無副作用或可重複呼叫 | 修正、可見行為 | R23、R29 |
 | 工作樹(未提交,2026-11-26 oag492k) | **可見行為(console 輸出,R28 規則 5;相依 wsemi 1.9.79)**:下載寫檔失敗(mat 掛鉤之儲存格為寫檔器無法寫出之物件等)時,console 由兩則(wsemi 預設自行輸出 `[wsemi downloadExcelFileFromData] can not convert workbook to Excel` 加 `{ errType }`,加本套件一則 `{ errType: 'string' }`)改為**只有本套件一則** `can not write excel file` 加 `{ errType: '<寫檔器原生錯誤之型別>' }`(如 `TypeError`);`opt.logDetail` 時細節為寫檔器原生錯誤之遮罩副本(同修前,含原因),`opt.funLog` 之細節同;**使用端之 `funLog` 不再收到 wsemi 之那一則**(本就不經使用端 funLog);功能、error 與 reject 值不變 | 修正、可見行為(相依) | R28 規則 5、R16、第 6 節 #27 |
 
 ## 9. 候選規則與待裁示(未裁示,僅記錄)
 
 - (已定案移出:e2e-pasteText(PT1–PT4)之 act 為宿主按鈕呼叫公開方法 → 2026-10-28 agv-run03 兩者皆做:PT1–PT4 改真滑鼠單擊 + 真鍵盤 Ctrl+V,程式契約正名 api-pasteText PA1–PA4,7.5 之偏離已解除.)
-- **filterall 時列拖曳之 `opt.rows` 僅剩顯示子集**(第 6 節 #21,2026-10-28 agv-run03 實測發現,範圍外未修):修法須決定被 filterall 隱藏之列在新列序中的位置(例如維持原相對位置、附在其前一個顯示列之後),屬行為決定,待主控裁示.
+- (已定案移出:filterall 時列拖曳之 `opt.rows` 僅剩顯示子集〔第 6 節 #21〕→ 2026-12-15 ag157 依主控派工改為 filterall 生效時關閉列拖曳並守門寫回,不需決定隱藏列之放置規則,見 R23 規則 5、6.)
 - **evPaste 取 `event.clipboardData` 而非參數 `e`**(既有,2026-10-28 提出):mounted 內 `vo.evPaste = (e) => { let clipboardData = event.clipboardData || ... }` 讀的是全域 `event`(window.event),瀏覽器皆可用,但寫法易誤讀;不影響行為,本輪不改.
 - **位置參數是否比照 R01**:setHeadFilter 之 type 誤植(如 'containz')時 ag-grid 靜默改用預設並套用;setHeadFilter、clearHeadFilter 之 key 為物件或 null 時靜默結束;皆不拋原生錯誤.type 之有效值依該欄過濾器類型(文字、數值、日期)而異,若比照須逐類型列出有效值.(2026-10-07 複審提出,本次維持現況)
 - **標準圖**:渲染類之格是否加 pixel 補強層(第 7.4 節),須使用者逐張審圖.
