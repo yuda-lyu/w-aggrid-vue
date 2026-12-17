@@ -173,11 +173,13 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(/@vue-prop \{Function\} \[opt\.funLog=null\]/.test(vueFull))
     })
 
-    it('DS7 dist 已依現行 src 建置(防止未重建而以舊 dist 測試): 含 R28 之 safe 鍵名與規則 5 之本地 funLog(funLogWsemi)', function() {
+    it('DS7 dist 已依現行 src 建置(防止未重建而以舊 dist 測試): 含 R28 之 safe 鍵名與規則 5 之本地 funLog(取回原因者優先)', function() {
         let d = read('dist/w-aggrid-vue.umd.js')
-        for (let k of ['valueShape', 'localeKey', 'colKey', 'localeText[<key>]', 'funLogWsemi']) {
+        for (let k of ['valueShape', 'localeKey', 'colKey', 'localeText[<key>]']) {
             assert.ok(d.includes(k), `dist 缺 ${k}, 須 node toolg/gDistRollupComps.mjs`)
         }
+        //規則 5: 區域變數名於壓縮後不保留(w-package-tools 1.1.41 起 dist 不再內嵌元件原始碼), 改以結構比對「有取回原因者以之為 err, 否則用 r.error」之三元式
+        assert.ok(/can not write excel file`,\s*[\w$]+\s*\?\s*[\w$]+\s*:\s*[\w$]+\.error\)/.test(d), 'dist 缺規則 5 之本地 funLog(hasCause ? cause : r.error), 須 node toolg/gDistRollupComps.mjs')
     })
 
     it('DS8 R28 規則 5 相依之固定詞彙函數: 元件碼匯入者只有 downloadExcelFileFromData, 其唯一呼叫點給本地 funLog 取回原生錯誤; 不給 logDetail、不轉交使用端 opt.funLog', function() {
