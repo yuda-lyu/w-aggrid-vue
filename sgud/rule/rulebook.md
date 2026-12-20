@@ -232,7 +232,7 @@
 - **刻意不套/範圍外**:①error 值與 reject 值(R02)非 console;②範例碼之 console(`src/App*.vue`,2026-11-24 實測去註解行後 69 處 `console.log`、分布於 28 檔,印宿主端自己呼叫元件方法之結果、回呼參數與 catch 到之錯誤〔宿主之 `console.log(err)`〕,為示範宿主寫法之用途,不是套件輸出);③ag-grid、w-component-vue 等相依套件自身之輸出;④wsemi `getDiag` 之 level 只有 `log`、`error`,已移除鍵警告原 `console.warn` 之等級降為 `log`(已列回饋,建議 wsemi 增 `warn`).
 - **測試**:`test/api-consoleNoValues.test.mjs`(各站預設輸出恰為預期、不含 CANARY 值與堆疊;`funLog` 逐站接線;`logDetail` 代表站;空函數、拋錯、rejected Promise 之容錯;規則 5:D/F/L/N 各格斷言 console 無 wsemi 自行輸出〔第 1 引數以 `[wsemi ` 起首〕、`D2_write_fail`、`D2_write_reject` 斷言預設輸出不含原生錯誤之訊息原文〔原文取自同案例 funLog 之細節〕、`write_fileNul` 驗未取回原因之分支)、`test/e2e-consoleNoValues.test.mjs`(使用者真滑鼠加真鍵盤 Ctrl+V 之貼上路徑)、`test/unit-diagSites.test.mjs`(DS0–DS8:站點全集與單一出口之靜態鎖;DS8 鎖相依固定詞彙函數之匯入全集、唯一呼叫點之形狀、不給 logDetail、不轉交 opt.funLog)、`test/unit-hucre-limits.test.mjs`(以本地 funLog 取回寫檔器拒絕之原因,逐條件斷言);既有之 R01、R03、R10、R22 斷言之期望字串隨之改為新格式(api-localeText AL6;e2e-overlay OV23、OV24;e2e-display-slots S5、S7;e2e-download-extended 之 S_*、O_*;e2e-pasteEditable PT9、PT18;e2e-showKeys SK6*、SK12;e2e-upload-matrix 之 U9*、U10、U12、R_*).
 - **已知限制**:相依套件之 console 輸出不經本出口,見第 6 節 #27(`downloadExcelFileFromData` 寫檔失敗時之自行輸出已於 2026-11-26 解除:本地 `funLog` 接走,規則 5;其餘 wsemi 之 `domDetect`、`getDataFromExcelFileU8Arr` 之固定詞彙輸出仍不經本出口).
-- **來源**:排程第 605 項(主控 2026-11-24 派工);跨套件規格〈診斷輸出與遮罩〉D1、D2、D4、§2(`getDiagShape`、`getDiagBriefErr`、`getDiag`);同項 w-converhp 2.1.43 之作法(單一出口、`logDetail`／`funLog`).
+- **來源**:排程第 605 項(主控 2026-11-24 派工);跨套件規格〈診斷輸出與遮罩〉D1、D2、D4、§2(`getDiagShape`、`getDiagBriefErr`、`getDiag`);同項 w-conver-hapi 2.1.43 之作法(單一出口、`logDetail`／`funLog`).
 
 ## 2. 畫面呈現
 
