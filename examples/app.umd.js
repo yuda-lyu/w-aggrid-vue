@@ -1,5 +1,5 @@
 /*!
- * app v2.1.94
+ * app v2.1.95
  * (c) 2018-2021 yuda-lyu(semisphere)
  * Released under the MIT License.
  */
