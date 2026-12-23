@@ -36,7 +36,7 @@
 - **下載**:`page.waitForEvent('download')`＋`saveAs`,再以 wsemi `getDataFromExcelFileU8Arr(u8a, { fmt: 'array' })` 讀回比對.**分頁名欄位是 `sheetname`,不是 `name`**(2026-10-06 曾因此誤判 2 格).
 - **上傳**:先 `page.waitForEvent('filechooser')`,再以 `page.click` 真滑鼠點擊(瀏覽器須使用者啟動才開窗),然後 `chooser.setFiles(檔)`;模擬取消選檔為對 input 派發 `cancel` 事件.測試用 xlsx 以 wsemi `getExcelWorkbookFromData`＋`getExcelU8ArrFromWorkbook` 產生;矩陣中之 `null` 會寫成「沒有儲存格」,可用來造出讀回為 `{}` 之列(表格旁之備註欄).
 - **讀畫面欄序**:ag-grid 移動欄位時只改表頭格定位、不重排 DOM 節點,**須依 `getBoundingClientRect().left` 排序**,不可依 DOM 順序(2026-10-06 曾因此誤判 1 格).固定欄(pinned)在獨立容器,DOM 順序剛好正確,容易誤以為 DOM 順序可靠.
-- **官方範例回歸**:`docs/examples/ex-*.html` 自 CDN 載入固定版號之 w-aggrid-vue,直接開啟只測到 npm 版;須以 `page.route('**/w-aggrid-vue@*/dist/w-aggrid-vue.umd.js', ...)` 導向本地 dist,並與修改前之 dist(`git show <commit>:dist/w-aggrid-vue.umd.js`)逐字比對下載檔與 `#ckmsg`.
+- **官方範例回歸**:`docs/examples/ex-*.html` 載入 `../dist/w-aggrid-vue.umd.js`(即 `docs/dist`,發布時才自 `dist` 複製;原為 CDN 固定版號),直接開啟只測到上次發布之版本;須以 `page.route('**/dist/w-aggrid-vue.umd.js', ...)` 導向本地 dist,並與修改前之 dist(`git show <commit>:dist/w-aggrid-vue.umd.js`)逐字比對下載檔與 `#ckmsg`.
 - **無使用者啟動**:Playwright 之 `page.evaluate` 本身帶有使用者啟動,不能用來測「不開窗」;須在頁內以計時器延遲 5 秒以上呼叫.
 - **時區**:Windows 上之 Node 以 `TZ=UTC` 可切換時區;`TZ=America/New_York` 等 IANA 名稱在本機未生效(偏移仍為 -480),時區比對以 +08:00 與 UTC 兩組為準.
 - **比對腳本須先自我驗證**:以修改前之輸出跑比對腳本,FAIL 之格必須恰好等於分析表上「修」之格、PASS 恰好等於「保留」之格,再拿來驗修改後.
@@ -96,7 +96,7 @@
 
 - **README 不改(R18)**:agv-run01 曾依派工新增 README 兩節,主控裁定為派工之誤並撤回(agv-run02,以編輯還原內容,`git diff README.md` 為空).新選項與破壞性變更之對外說明寫在**範例頁之說明文字**與 `WAggridVue.vue` 之 JSDoc;發布時 script.txt 的 `modifyReadme.mjs` 會處理 README,不由本套件手改.
 - **JSDoc 在 dist 內**:`dist/w-aggrid-vue.umd.js` 含 `@vue-prop` 說明字串,JSDoc 改一個字 dist 雜湊就變(行為不變);改 JSDoc 後要 `node toolg/gDistRollupComps.mjs` 重建,測試才與 src 同源.
-- **docs/examples 隨發布才重產**(script.txt:gDistApp → gExtractHtml → gDocExams,gDistApp 會清空 docs/examples),所以新增範例後、發布前 `docs/examples` 沒有該頁,既有的 e2e-examples 系(以 `exampleUrl` 開 docs/examples)測不到.作法:`test/tools/exampleBuild.mjs` 自 `src/App<名稱>.vue` 當場產製同形頁(複製 gExtractHtml 之 head/選項與 gDocExams 之 CDN 換址)到 `test/_tmp/<案名>/`;**同形性以 BLD1 驗**(既有 5 個範例自 src 產製後與 docs/examples 逐字相同,僅 CDN 版號除外;實測 5/5 相同).gExtractHtml 之 head 或選項改動時須同步 `exampleBuild.mjs`.不要在測試中跑 gExtractHtml 本身:它清空並重寫 `test-html/`、重寫 `test-action/*.action.json`,其中入版控者(test-html 42 個、test-action 38 個)內容是否改變未驗,測試不應動入版控檔.
+- **docs/examples 隨發布才重產**(script.txt:gDistApp → gExtractHtml → gDocExams,gDistApp 會清空 docs/examples),所以新增範例後、發布前 `docs/examples` 沒有該頁,既有的 e2e-examples 系(以 `exampleUrl` 開 docs/examples)測不到.作法:`test/tools/exampleBuild.mjs` 自 `src/App<名稱>.vue` 當場產製同形頁(複製 gExtractHtml 之 head/選項與 gDocExams 之 CDN 換址)到 `test/_tmp/<案名>/`;**同形性以 BLD1 驗**(既有 5 個範例自 src 產製後與 docs/examples 逐字相同,僅 CDN 版號除外;實測 5/5 相同).gExtractHtml 之 head 或選項改動時須同步 `exampleBuild.mjs`.不要在測試中跑 gExtractHtml 本身:它清空並重寫 `test-html/`,其中 42 個入版控,內容是否改變未驗,測試不應動入版控檔(原另寫 `test-action/`,2026-12-22 已移除).
 - **parseVueCode 的解析約束**(寫範例 .vue 時):`<template>` 取「第 3 行起、去掉最後 2 行」(根 `<div>` 與結尾 `</div>` 被丟棄,內容重新包進 `#app`),template 內不可再含 `<template>`;`data`、`mounted` 以「4 空格縮排之 `    data: function() {`」起、遇第一個「恰 4 空格後接 `}`」之行止,故區塊內縮排須 ≥ 8 空格;`import` 行不進產物,只能用頁面全域(`window.dataEasy`、`jv`);LF 檔會先被正規化為 CRLF.
 - **自帶計時器之範例頁不以時間窗斷言中間態**:範例於 1–3 秒依序改過濾、清空數據,負載下計時器會延遲,「等 1 秒窗內的覆蓋層」會漏;改以 `openPage` 之 `initScript` 於載入前注入 MutationObserver,記錄各表(`.ag-root-wrapper` 依文件順序)「顯示列數＋本表覆蓋層可見文字」之歷程,事後依序比對各態出現(終態出現時前面各態必已記錄).表尚未建立之早期紀錄為空陣列,取欄位時要略過(首次執行即因 `ts[0]` 為 undefined 而紅,為測試端問題,與元件無關).
 - **覆蓋層「顯示但文字尚空」是真實的中間態**:記錄器把它記為 `(blank)`,與「隱藏」(空字串)分開,否則「右表始終無覆蓋層」的斷言會把顯示中的空白覆蓋層當成隱藏;另斷言右表歷程非空,免得空洞通過.

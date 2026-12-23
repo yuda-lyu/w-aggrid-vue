@@ -462,7 +462,7 @@
 - **單一擁有者**:F `agGetLocaleText`(1059);型別檢核在 `changeOpt`(2743 起),提示函數 `logUseDefaultOpt`(195).內建字典:`getLangText.mjs`.
 - **盤點**:`git grep -nE "getLocaleText|agGetLocaleText|localeText" -- src/components/WAggridVue.vue`(`getLocaleText: vo.agGetLocaleText` 1 處為唯一接入 ag-grid 之點;不得另設 `localeText` gridOption 與之並存,否則 ag-grid 不會走覆寫字典);`git grep -n "noRowsToShow" -- src/components`(getLangText.mjs 三語系各 1 個 noRowsToShow 與 1 個 noRowsToShowFiltered)
 - **測試**:unit-getLangText UG1–UG3;api-localeText AL1–AL4、AL6、AL7;e2e-overlay OV1–OV5(空表文字、未給不變、en/zh-cn、資料為空時搜尋不換文字、其他鍵〔loadingOoo〕覆寫)、OV12–OV13(Filtered 覆寫)、OV20、OV22、OV26–OV28、OV30(執行中變更 localeText/language 即時更新,含空字串為有效覆寫)、OV23–OV24(無效值)、OV25(仿 WTableEdit 組 opt).
-- **對 w-table-vue**:`WTableEdit.vue` 之 `useOpt = { ...vo.opt, language: vo.language, rows, keys, ... }`,其後對 `cloneDeep(vo.opt)` 之鍵逐一覆蓋(排除 keys、rows、kpHead、editable、rowChecked、filterChange),整份 `useOpt` 以 `:opt="useOpt"` 原樣給 WAggridVue(`WTableEdit.vue:967–1050、228–232`);故 `localeText` 與 `showOverlayWhenFilteredEmpty` 原樣到達,唯 `language` 由 WTableEdit 自己的 `language` prop 決定(`opt.language` 被複寫).仿照所測之 OV25 非在 w-table-vue 內執行.
+- **對 w-table-vue**:`WTableEdit.vue` 之 `useOpt = { ...vo.opt, language: vo.language, rows, keys, ... }`,其後對 `cloneDeep(vo.opt)` 之鍵逐一覆蓋(排除 keys、rows、kpHead、editable、rowChecked、filterChange),整份 `useOpt` 以 `:opt="useOpt"` 原樣給 WAggridVue(`WTableEdit.vue:967–1050、228–232`);故 `localeText` 與 `showOverlayWhenFilteredEmpty` 原樣到達,`language` 先取 WTableEdit 自己的 `language` prop,`opt.language` 有給時以後者為準(不在排除清單).仿照所測之 OV25 非在 w-table-vue 內執行.
 - **來源**:2026-10-30 Gitea issue #26 第 1 點;主控 2026-10-30 裁定(新增 `opt.localeText`,選項型別檢核依本套件慣例).
 
 ### R25 數據列數大於 0 而顯示列數為 0(過濾使然)時顯示覆蓋層,預設開啟;與 ag-grid 原生覆蓋層互不干擾
