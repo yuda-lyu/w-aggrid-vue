@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 選項無效即預設 | 全部公開方法與元件 prop opt 已套 | R01–R03 | e2e-upload-matrix、e2e-download-*、e2e-showKeys、e2e-lifecycle |
 | 資料列投影 | 只經 pickRowsByKeys | R04 | e2e-download-extended、e2e-upload-matrix、e2e-lifecycle |
-| 畫面呈現 | cvCellText、kpCellFormat、slot、自訂表頭、焦點框、showKeys、過濾事件、標頭與資料區捲動同步 | R06–R11、R19–R21 | e2e-kpCellFormat、e2e-display-*、e2e-focus、e2e-showKeys、e2e-filters、e2e-headerscroll、e2e-lifecycle |
+| 畫面呈現 | cvCellText(儲存格文字恆為字串:NaN 為 'NaN',無法轉為 JSON 字串者為 '';與 w-geo-vue 之 getCellText 同一寫法)、kpCellFormat、slot、自訂表頭、焦點框、showKeys、過濾事件、標頭與資料區捲動同步 | R06–R11、R19–R21 | unit-cellText、e2e-kpCellFormat、e2e-display-*、e2e-focus、e2e-showKeys、e2e-filters、e2e-headerscroll、e2e-lifecycle |
 | 下載 | downloadData、downloadDisplayData 共用 downloadCore;下載檔之特殊值文字表示依 wsemi `ltdtkeys2mat`(1.9.61 起:NaN ⇒ 'NaN'、±Infinity ⇒ 'Infinity'／'-Infinity'、Date ⇒ 不帶引號之 ISO 字串;null 與 undefined 本套件先轉空白;規則帳本 R14 第 5 點、第 6 節 #2) | R12–R16 | e2e-download-*、unit-hucre-limits |
 | 上傳 | uploadData(replace/append) | R17 | e2e-upload-matrix、e2e-examples-upload |
 | 貼上 | pasteText 與鍵盤 Ctrl+V:列序依畫面、略過隱藏欄、固定欄分區;**逐儲存格 isCellEditable(函數型 kpCellEditable 逐列求值,2026-10-28)**;判斷於寫入前完成;函數拋錯略過並 console 說明一次;寫入落在畫面被判斷之 node.data(filterall 亦正確);keys 重複之第二欄(colId≠field)略過 | R13、R22 | e2e-pasteText(PT1–PT4,布林,真滑鼠單擊 + 真鍵盤 Ctrl+V)、e2e-pasteEditable(PT5–PT18,函數型,同)、api-pasteText(PA1–PA4,宿主呼叫公開方法 pasteText 之程式契約) |

@@ -78,6 +78,7 @@ import isearr from 'wsemi/src/isearr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
+import isnan from 'wsemi/src/isnan.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import ispm from 'wsemi/src/ispm.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
@@ -151,9 +152,15 @@ function cvCellText(v) {
         return cstr(v)
     }
 
-    //物件與陣列, 含循環參照時JSON.stringify會拋錯故退為空字串
+    //NaN, 非屬isnum且JSON.stringify會轉為'null', 故同Infinity照原樣顯示
+    if (isnan(v)) {
+        return 'NaN'
+    }
+
+    //物件與陣列, 含循環參照時JSON.stringify會拋錯, 函數、Symbol與toJSON回傳undefined者則得undefined, 皆退為空字串
     try {
-        return JSON.stringify(v)
+        let r = JSON.stringify(v)
+        return isstr(r) ? r : ''
     }
     catch (err) {
         return ''
@@ -762,7 +769,7 @@ let HeaderSlotRenderer = {
 /**
  * @vue-prop {Object} opt 輸入資料設定物件
  * @vue-prop {Array} opt.keys 輸入資料各欄位keys
- * @vue-prop {Array} opt.rows 輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]
+ * @vue-prop {Array} opt.rows 輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]。未給kpCellFormat與cell-render slot之欄，儲存格文字為：null與undefined為空字串，字串與數字(含Infinity)原樣，NaN為'NaN'，物件、陣列與布林值為JSON字串，無法轉為JSON字串者(循環參照、函數、Symbol等)為空字串。【破壞性變更】版本晚於2.1.102：NaN由顯示'null'改為顯示'NaN'，與下載檔一致
  * @vue-prop {Object} [opt.kpHead={}] 輸入key對應head物件，預設各key值為本身key值
  * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字，預設為null
  * @vue-prop {Number} [opt.defHeadMaxWidth=null] 輸入cell預設最大寬度數字，預設為null

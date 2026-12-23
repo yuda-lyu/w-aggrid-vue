@@ -238,12 +238,13 @@
 
 ### R06 儲存格文字只經 cvCellText;valueFormatted 以 bCellFormat 門控
 
-- **規則**:預設 cellRenderer 與 CellSlotRenderer 之 fallback 一律經 `cvCellTextByParams` → `cvCellText`:null、undefined 為 '',字串與數值為 cstr,其餘(物件、陣列、布林等)為 `JSON.stringify`,循環參照為 ''.renderer 不得回傳物件(ag-grid 會當 DOM 節點 appendChild 而拋錯,並中斷整表渲染).只有該欄有 kpCellFormat 時(cellRendererParams.bCellFormat 為 true)才採用 valueFormatted;slot props 之 valueFormatted 亦同,否則 ag-grid 對推斷為物件之欄自帶之 '[object Object]' 會流入.
-- **單一擁有者**:F 模組層 `cvCellText`(138)、`cvCellTextByParams`(160).
+- **規則**:預設 cellRenderer 與 CellSlotRenderer 之 fallback 一律經 `cvCellTextByParams` → `cvCellText`:null、undefined 為 '',字串與數值(含 ±Infinity)為 cstr,NaN(以 wsemi `isnan` 判)為 'NaN'(`JSON.stringify` 會得 'null',與空值及字串 'null' 無從分辨),其餘(物件、陣列、布林等)為 `JSON.stringify`,無法轉為 JSON 字串者(循環參照而拋錯;函數、Symbol、toJSON 回 undefined 者得 undefined)為 '';**回傳值恆為字串**.與 w-geo-vue 之 `src/js/getCellText.mjs` 同一寫法,改一處須同改另一處.renderer 不得回傳物件(ag-grid 會當 DOM 節點 appendChild 而拋錯,並中斷整表渲染).只有該欄有 kpCellFormat 時(cellRendererParams.bCellFormat 為 true)才採用 valueFormatted;slot props 之 valueFormatted 亦同,否則 ag-grid 對推斷為物件之欄自帶之 '[object Object]' 會流入.
+- **單一擁有者**:F 模組層 `cvCellText`(145)、`cvCellTextByParams`(173).
 - **盤點**:`git grep -nE 'cvCellText(ByParams)?\(|bCellFormat' -- src/components/WAggridVue.vue`(11 筆)
-- **站點**:預設 renderer 1945、CellSlotRenderer fallback 436、cell-render slot props 430、cell-tooltip slot props 443、cellRendererParams 1940 與 1948:皆已套.
-- **對稱**:下載之 null 亦輸出 ''(R14),與畫面一致.
-- **測試**:`test/e2e-display-objcell.test.mjs` 之 OC1(16 格)、`test/e2e-display-slots.test.mjs` 之 S1、`test/e2e-kpCellFormat.test.mjs`(無 kpCellFormat 之物件欄仍顯示 JSON 字串).
+- **站點**:預設 renderer 2621、CellSlotRenderer fallback 538、cell-render slot props 532、cell-tooltip slot props 545、cellRendererParams 2616 與 2624:皆已套.
+- **對稱**:下載之 null 亦輸出 ''、NaN 亦輸出 'NaN'(R14),與畫面一致.
+- **已知限制**:無效日期(`new Date(NaN)`)之 toJSON 回傳 null,仍顯示 'null'.
+- **測試**:`test/unit-cellText.test.mjs` 之 CT1–CT5(取元件原始碼之兩函數以 node 執行:空值、字串與數值、物件與陣列、無法轉為 JSON 字串者、NaN,及經 `cvCellTextByParams` 之兩個來源)、`test/e2e-display-objcell.test.mjs` 之 OC1(16 格)、`test/e2e-display-slots.test.mjs` 之 S1、`test/e2e-kpCellFormat.test.mjs`(無 kpCellFormat 之物件欄仍顯示 JSON 字串).
 - **來源**:2026-09-04 提交 d5a8d81、2026-09-05 提交 9ce2e47.
 
 ### R07 kpCellFormat 之作用範圍與簽名
@@ -789,6 +790,7 @@
 | 下載、上傳方法 | e2e-download-*、e2e-upload-matrix、e2e-lifecycle、e2e-showKeys、unit-hucre-limits、e2e-examples-download、e2e-examples-upload |
 | 過濾、覆蓋層、localeText | e2e-filters、e2e-overlay、api-localeText、unit-getLangText、e2e-examples-overlay |
 | 診斷輸出(console;任何 `logUseDefault`、`logUseDefaultOpt`、`logErr`、`logFixed`、`diagOf` 之改動;新增或改動任一 console 站點) | unit-diagSites、api-consoleNoValues、e2e-consoleNoValues,另依站點所在功能跑其既有格:e2e-showKeys、e2e-upload-matrix、e2e-download-extended(R01 之 log 斷言)、e2e-overlay、api-localeText(R24、R25)、e2e-display-slots(R10)、e2e-pasteEditable(R22)、e2e-fadeState(R26)、e2e-filters(R20)、e2e-lifecycle(R19);改 `test/pages/consoleNoValues.html` 或 `test/tools/consoleCapture.mjs` 者跑前三者 |
+| 儲存格文字(`cvCellText`、`cvCellTextByParams`) | unit-cellText、e2e-display-objcell、e2e-display-slots、e2e-kpCellFormat |
 | 淡入、`state` | e2e-fadeState、e2e-examples-state |
 | 貼上、列拖曳(含 filterall 與列拖曳之互動、寫回後之 vo.rows 同步、寫回以終止回呼後之 opt.rows 為基準〔R23 規則 8〕、置頂/置底列之重算與 `agReady` 之錯誤保護) | e2e-pasteText、api-pasteText、e2e-pasteEditable、e2e-rowDrag、e2e-rowDragFilter、e2e-rowDragData、unit-rowDragMerge、e2e-pinnedRows |
 | 變異驗證 `.vue` 之接線(`mergeRowDragRows.mjs` 以 mutcheck:`--files src/components/mergeRowDragRows.mjs --test-files test/unit-rowDragMerge.test.mjs`) | `.vue` 不在 mutcheck 範圍,對 dist 之**壓縮執行碼**逐點取代(非 `sourcesContent` 內之原文,見 R23 規則 8),先跑一個必殺之對照變異,跑完核對 dist 雜湊 |
@@ -832,9 +834,12 @@
 | e2e-fadeState | e2e | 17 | fade.html(置中容器內 7 欄 6 列表格,表格建立後容器以 CSS 過場改寬;`window.__log` 記錄 state 屬性、外層 div 之 opacity 與過場、尺寸變化與 `api.refreshCells` 之呼叫;網址參數造情境) | R26 |
 | e2e-examples-state | e2e | 2 | 自 src 當場產製之 ex-state(`test/tools/exampleBuild.mjs`) | R18、R26 |
 | e2e-invisibleScrollbar | e2e | 15 | invisibleScrollbar.html(30 列、欄寬總和大於表格寬之表;含按鈕之欄 act、最右欄 actR;查詢字串造列數、寬高、固定欄、置底列) | R27;第 6 節 #26 |
+| unit-cellText | unit | 5 | `src/components/WAggridVue.vue` 之 `cvCellText`、`cvCellTextByParams`(取原始碼以 node 執行,不起瀏覽器,不需建置 dist) | R06 |
 | unit-diagSites | unit | 9 | `src/components/*`、`toolg/gDistRollupComps.mjs`、`dist/`(node 讀檔,不起瀏覽器):DS0 去註解掃描器之正向對照、DS1 元件碼 console 站點為 0、DS2 單一出口(getDiag 一處)、DS3 站點全集 25(12+3+6+4)與 vo 第一引數、DS4 label 固定詞彙(內插限 name、k、slotName)與 safe 形狀、DS5 範例不在 dist、DS6 JSDoc 載 logDetail 與 funLog、DS7 dist 含 R28 鍵名、DS8 相依固定詞彙函數之匯入全集與唯一呼叫點之形狀(本地 funLog、不給 logDetail、不轉交 opt.funLog;規則 5) | R28 |
 | api-consoleNoValues | api | 73 | consoleNoValues.html(宿主按鈕呼叫元件公開方法;查詢字串 `fl`、`ld`、`extra` 造 opt.funLog、opt.logDetail 與其他鍵;fitColumns、triggerFilterChange、finishFade、寫檔 reject 之 catch 以替換該實例 api 或 `URL.createObjectURL` 之方法造成,屬 setup 例外):D_ 26 站預設輸出恰為預期且不含 CANARY 值與堆疊、console 無 wsemi 自行輸出(含 `write_fileNul`:wsemi 於診斷出口前拒絕,errType 為 string)、D2_ 2 格(寫檔類之預設輸出不含原生錯誤之訊息原文,原文取自同案例 funLog 之細節)、F_ 25 站 funLog 接線(label、safe 同預設,附細節;console 無本套件與 wsemi 輸出)、L_ 6 站 logDetail、N_ 6 空函數關閉(含寫檔類二站)、T_ 6 funLog 拋錯或回傳 rejected Promise 之容錯(含 write_fail)、X1 執行中變更 opt 即時生效、X2 同一頁連續三次寫檔失敗(拒絕 → NUL → 拒絕)errType 依序 TypeError、string、TypeError(取回之原因不跨次殘留) | R28(規則 5);R01、R03 |
 | e2e-consoleNoValues | e2e | 4 | consoleNoValues.html(表 tp;真滑鼠單擊起點格加真鍵盤 Ctrl+V 之貼上,其中一欄之 editable 函數拋含 CANARY 之錯誤):CNV-001 預設只印固定詞彙加 `{ colKey, errType }`、CNV-002 funLog、CNV-003 空函數、CNV-004 logDetail | R28;R22 |
+
+晚於 2.1.102 之版本另增 unit-cellText 5 格,不含於下列合計.
 
 合計 690 格(2026-12-15 ag157b 新增 e2e-rowDragData 26、unit-rowDragMerge 11、e2e-pinnedRows PN22–PN24 共 3 格,共 40 格;全套 `npm test --lock` 實測 690 passing、0 failing、0 pending;前:650 格〔2026-12-15 ag157 新增 e2e-rowDragFilter 10、e2e-pinnedRows 21〕,再前:619 格(2026-11-26 oag492k 新增 api-consoleNoValues 10〔write_fileNul 之 D/F/L/N 4、N_write_fail 1、T_write_fail 2、D2_ 2、X2 1〕、unit-hucre-limits 1、unit-diagSites 1 共 12 格,既有格之斷言加強〔wsemiOut、堆疊、原因〕但格數不變,全套實測見 state.md;前:607 格(2026-11-24 tag1 新增 unit-diagSites 8、api-consoleNoValues 63、e2e-consoleNoValues 4 共 75 格,既有 532 格之 console 期望字串依 R28 改寫但格數不變,全套 `npm test --lock` 實測 607 passing、0 failing,見 state.md;前:532 格(2026-11-02 ag284 新增 e2e-invisibleScrollbar 15 格,全套 `npm test --lock` 實測 532 passing、0 failing,既有 517 格皆未改動且全綠,見 state.md;前:517 格(2026-11-02 ag268 新增 unit-appExamples EXT1、EXT2 共 2 格,全套實測見 state.md);再前:515 格(2026-11-01 agg31 新增 e2e-fadeState 17、e2e-examples-state 2、unit-appExamples AX6 1 格,全套實測見 state.md);再前:495 格(2026-10-28 agv-run03 全套實測 444 passing;2026-10-30 agv-run01 新增 unit-getLangText 3、api-localeText 7、e2e-overlay 31,合計 41 格,全套實測 485 passing;同日 agv-run02 新增 unit-appExamples 6、e2e-examples-overlay 4,合計 10 格,全套實測 495 passing,見 state.md))))).格之代號為 `it()` 標題開頭(以代號 Grep 即得輸入與應然);同一代號只出現在一個檔.
 
@@ -952,6 +957,7 @@ npm 最新為 2.1.5(2026-10-06 查).版本欄為該提交時 package.json 之值
 | 工作樹(未提交,2026-11-24 tag1) | **可見行為(console 輸出,R28)**:①本套件於 console 輸出之診斷訊息預設不再印使用端給予之值與錯誤訊息原文、堆疊:無效選項之提示由 `invalid <鍵>[<值>]` 改為 `invalid <鍵>` 加 `{ valueShape: '(string)' }`(型別、長度、鍵名之形狀),寫檔失敗與 fitColumns、triggerFilterChange、finishFade 之 catch 由印出錯誤本體改為 `{ errType, errCode? }`,貼上時 kpCellEditable 函數拋錯由 `kpCellEditable[<欄>] threw…: <訊息原文>` 改為 `kpCellEditable threw…` 加 `{ colKey, errType }`;②新增公開選項 `opt.logDetail`(true 時 console 改印遮罩後之細節)與 `opt.funLog`(函數時全部輸出只交給它,`() => {}` 即關閉);③已移除鍵之警告由 `console.warn` 改為 `console.log`(經 wsemi getDiag 之單一出口,其 level 無 warn);功能、畫面、無效選項之處置(用預設)、error 與 reject 值皆不變;依賴 console 文字之使用端日誌過濾須隨之調整(列表見報告) | 可見行為、新增 | R28、R01、R03、R10、R22 |
 | 工作樹(未提交,2026-12-15 ag157) | **可見行為(列拖曳與置頂/置底列)**:①`filterall` 非空字串時關閉列拖曳(拖曳把手隱藏,清空後恢復;原仍可拖曳且寫回只含過濾後之子集而使 `opt.rows` 遺失被隱藏之列);拖曳開始後、放開前 `filterall` 才變為非空者,放開時仍觸發 `rowDragEnd`/`rowDragLeave`,但不寫回 `opt.rows`、不觸發 `rowDragChange`;②列拖曳寫回後、觸發 `rowDragChange` 之前,元件內部 rows 與 `opt.rows` 為同一新陣列(原內部 rows 待 Vue 下一次更新才跟上),回呼內同步呼叫 `pasteText` 不再把列序覆寫回舊序、`downloadData` 得新列序;③置頂/置底列於換 opt、換 `opt.rows`、就地改 `opt.rows`、貼上、上傳、列拖曳、換產生函數時一律依當下表內全部數據重算(原只於表格就緒與儲存格編輯〔僅置底〕重算),儲存格編輯時置頂亦重算;產生函數改為 null 時清除置頂/置底列;**新增之產生函數呼叫**:使用端之 `genRowsPinnTop`/`genRowsPinnBottom` 於上列途徑多被呼叫(每次改變各一次),產生函數須無副作用或可重複呼叫 | 修正、可見行為 | R23、R29 |
 | 工作樹(未提交,2026-11-26 oag492k) | **可見行為(console 輸出,R28 規則 5;相依 wsemi 1.9.79)**:下載寫檔失敗(mat 掛鉤之儲存格為寫檔器無法寫出之物件等)時,console 由兩則(wsemi 預設自行輸出 `[wsemi downloadExcelFileFromData] can not convert workbook to Excel` 加 `{ errType }`,加本套件一則 `{ errType: 'string' }`)改為**只有本套件一則** `can not write excel file` 加 `{ errType: '<寫檔器原生錯誤之型別>' }`(如 `TypeError`);`opt.logDetail` 時細節為寫檔器原生錯誤之遮罩副本(同修前,含原因),`opt.funLog` 之細節同;**使用端之 `funLog` 不再收到 wsemi 之那一則**(本就不經使用端 funLog);功能、error 與 reject 值不變 | 修正、可見行為(相依) | R28 規則 5、R16、第 6 節 #27 |
+| 晚於 2.1.102 | **可見行為(儲存格文字)**:預設呈現之儲存格與 cell-render slot 之後備文字,NaN 由 'null' 改為 'NaN'(與下載檔一致);無法轉為 JSON 字串者(函數、Symbol、toJSON 回 undefined)之文字化結果由 undefined 改為 '' | 修正、可見行為 | R06 |
 
 ## 9. 候選規則與待裁示(未裁示,僅記錄)
 
