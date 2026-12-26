@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#pasteText">pasteText</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li><li><a href="global.html#parsePasteText">parsePasteText</a></li></ul>
     
 </nav>
 
@@ -146,7 +146,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="getLangText.mjs.html">getLangText.mjs</a>, <a href="getLangText.mjs.html#line913">line 913</a>
+        <a href="components_getLangText.mjs.html">components/getLangText.mjs</a>, <a href="components_getLangText.mjs.html#line913">line 913</a>
     </li></ul></dd>
     
 
@@ -400,7 +400,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="mergeRowDragRows.mjs.html">mergeRowDragRows.mjs</a>, <a href="mergeRowDragRows.mjs.html#line30">line 30</a>
+        <a href="components_mergeRowDragRows.mjs.html">components/mergeRowDragRows.mjs</a>, <a href="components_mergeRowDragRows.mjs.html#line30">line 30</a>
     </li></ul></dd>
     
 
@@ -579,6 +579,188 @@ mergeRowDragRows([a, n, b], [b, c, a])
 
 
         
+            
+
+    
+
+    <h4 class="name" id="parsePasteText"><span class="type-signature"></span>parsePasteText<span class="signature">(text)</span><span class="type-signature"> &rarr; {Array}</span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>解析自試算表(Excel、LibreOffice、Google 試算表等)複製儲存格所得之純文字，回傳二維陣列，供貼上至表格使用</p>
+<p>規則：</p>
+<ul>
+<li>全文起首之位元組順序記號(U+FEFF)不屬儲存格內容，去除之</li>
+<li>列分隔為 \r\n、\n、\r 皆可，欄分隔為 \t，各列欄數可不同</li>
+<li>全文結尾恰一個列分隔不算一列；其餘空白列皆保留為一列，該列為一個空白儲存格</li>
+<li>儲存格之頭尾空白與空白儲存格原樣保留，不去空白</li>
+<li>以 &quot; 起首、其後有成對之結尾 &quot;(緊接 \t、列分隔或全文結尾)，且引號內含列分隔或 \t 者，去除外層引號並將 &quot;&quot; 還原為 &quot;；其餘儲存格之 &quot; 照原文</li>
+<li>不是字串，或為空字串時回傳空陣列</li>
+</ul></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="js_parsePasteText.mjs.html">js/parsePasteText.mjs</a>, <a href="js_parsePasteText.mjs.html#line74">line 74</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-examples">Example</h5>
+    
+    <pre class="prettyprint"><code>console.log(parsePasteText('a\tb\r\n\tc\r\n'))
+// => [ [ 'a', 'b' ], [ '', 'c' ] ]
+
+console.log(parsePasteText('a\n\nb\n'))
+// => [ [ 'a' ], [ '' ], [ 'b' ] ]
+
+console.log(parsePasteText('"line1\nline2"\t"abc"'))
+// => [ [ 'line1\nline2', '"abc"' ] ]
+
+console.log(parsePasteText(''))
+// => []</code></pre>
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>text</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>輸入剪貼簿之純文字字串</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-returns">Returns:</h5>
+
+        
+<div class="param-desc">
+    <p>回傳二維陣列，各列為字串陣列，沒有資料時回傳空陣列</p>
+</div>
+
+
+
+<dl class="param-type">
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">Array</span>
+
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+        
     
 
     
@@ -598,7 +780,7 @@ mergeRowDragRows([a, n, b], [b, c, a])
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 24 2026 04:30:12 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sun Dec 27 2026 00:13:05 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

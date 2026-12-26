@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#pasteText">pasteText</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li><li><a href="global.html#parsePasteText">parsePasteText</a></li></ul>
     
 </nav>
 
@@ -939,7 +939,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3665">line 3665</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3661">line 3661</a>
     </li></ul></dd>
     
 
@@ -1458,7 +1458,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3629">line 3629</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3625">line 3625</a>
     </li></ul></dd>
     
 
@@ -1650,6 +1650,270 @@
 
     
 
+    <h4 class="name" id="pasteText"><span class="type-signature"></span>pasteText<span class="signature">(text, showRowIndNow<span class="signature-attributes">opt</span>, showColKeyNow<span class="signature-attributes">opt</span>)</span><span class="type-signature"></span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>將試算表(Excel等)複製儲存格所得之純文字貼至表格，以鍵盤Ctrl+V貼上時亦由本函數處理；須表格存在，元件或ag-grid銷毀後呼叫會拋錯</p>
+<p>文字之解析：列分隔為\r\n、\n、\r皆可，欄分隔為\t，各列欄數可不同；結尾恰一個列分隔不算一列，其餘空白列、空白儲存格與儲存格之頭尾空白皆保留；以&quot;起首且有成對之結尾&quot;，引號內含列分隔或\t之儲存格，去除外層引號並將&quot;&quot;還原為&quot;，其餘儲存格之&quot;照原文；text非字串或為空字串時不變更任何儲存格</p>
+<p>寫入：自起點格依畫面之列序與欄序(略過隱藏欄；起點在固定欄時只貼至固定欄，否則只貼至非固定欄)逐格寫入，空白儲存格寫入空字串，即清除該格原值；某列沒有給予之欄不變更；整列空白之列，複製多欄者各欄皆清除(該列仍有\t)，沒有\t者只有一個空白儲存格，只清除起點欄；沒有可寫入之儲存格時不更新表格；超出表格之列與欄略過；不可編輯之儲存格(opt.kpCellEditable)略過；值一律以字串寫入，不依原值型別轉換</p>
+<p>2.1.103(含)以前會先去除全文與各列之頭尾空白(含\t)並捨棄空白列，致首欄空白之列左移一欄、列尾之空白儲存格不變更、空白列之後各列上移，且以首列之欄數為全部列之欄數；其後版本依上述規則</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line2129">line 2129</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>text</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入欲貼上之純文字字串</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>showRowIndNow</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Number</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>null</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入起點格於畫面(經表頭過濾、filterall與排序後)之列索引整數，由0起算，null代表首列，預設null</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>showColKeyNow</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>null</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入起點格之欄位key字串，null代表首欄(首欄為隱藏欄或固定欄時不變更任何儲存格)，預設null</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-throws">Throws:</h5>
+
+        
+
+<dl>
+    <dt>
+        <div class="param-desc usertext">
+        <p>表格不存在(元件或ag-grid已銷毀)時拋錯</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl class="param-type">
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+
+    
+
+
+
+
+
+        
+            
+
+    
+
     <h4 class="name" id="uploadData"><span class="type-signature"></span>uploadData<span class="signature">(opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Promise}</span></h4>
 
     
@@ -1667,7 +1931,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WAggridVue.vue.html">WAggridVue.vue</a>, <a href="WAggridVue.vue.html#line3685">line 3685</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3681">line 3681</a>
     </li></ul></dd>
     
 
@@ -1997,7 +2261,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 24 2026 04:30:12 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sun Dec 27 2026 00:13:05 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

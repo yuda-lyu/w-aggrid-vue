@@ -3,7 +3,7 @@
 <head>
     
     <meta charset="utf-8">
-    <title>WAggridVue.vue - Documentation</title>
+    <title>components/WAggridVue.vue - Documentation</title>
     
     
     <script src="scripts/prettify/prettify.js"></script>
@@ -29,13 +29,13 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#pasteText">pasteText</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li><li><a href="global.html#parsePasteText">parsePasteText</a></li></ul>
     
 </nav>
 
 <div id="main">
     
-    <h1 class="page-title">WAggridVue.vue</h1>
+    <h1 class="page-title">components/WAggridVue.vue</h1>
     
 
     
@@ -105,7 +105,6 @@ import merge from 'lodash-es/merge.js'
 import get from 'lodash-es/get.js'
 import set from 'lodash-es/set.js'
 import join from 'lodash-es/join.js'
-import split from 'lodash-es/split.js'
 import values from 'lodash-es/values.js'
 import cloneDeep from 'lodash-es/cloneDeep.js'
 import concat from 'lodash-es/concat.js'
@@ -113,10 +112,8 @@ import difference from 'lodash-es/difference.js'
 import every from 'lodash-es/every.js'
 import some from 'lodash-es/some.js'
 import findIndex from 'lodash-es/findIndex.js'
-import trim from 'lodash-es/trim.js'
 import haskey from 'wsemi/src/haskey.mjs'
 import arrHas from 'wsemi/src/arrHas.mjs'
-import sep from 'wsemi/src/sep.mjs'
 import iser from 'wsemi/src/iser.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
@@ -142,7 +139,6 @@ import domShowInputAndGetFilesU8Arrs from 'wsemi/src/domShowInputAndGetFilesU8Ar
 import getDataFromExcelFileU8Arr from 'wsemi/src/getDataFromExcelFileU8Arr.mjs'
 import str2md5 from 'wsemi/src/str2md5.mjs'
 import delay from 'wsemi/src/delay.mjs'
-import replace from 'wsemi/src/replace.mjs'
 import debounce from 'wsemi/src/debounce.mjs'
 import domDetect from 'wsemi/src/domDetect.mjs'
 import domTooltip from 'wsemi/src/domTooltip.mjs'
@@ -153,6 +149,7 @@ import 'ag-grid-community/styles/ag-theme-balham.css'
 // import { AllModules } from '@ag-grid-enterprise/all-modules' //ag-gird-enterprise雖可使用modules擴充支援剪貼簿貼上Excel range數據, 不過由Excel複製的數據會有換行字元, 此導致ag-grid解析多一列的空數據而覆蓋到原數據, 無法用
 import getLangText from './getLangText.mjs'
 import mergeRowDragRows from './mergeRowDragRows.mjs'
+import parsePasteText from '../js/parsePasteText.mjs'
 
 
 //useAgGridVue, ag-grid-vue已打包進dist, 直接取用不再回退外部cdn
@@ -168,22 +165,6 @@ window.ttWAggridVue = function(ele, kmsg) {
     }
     let msg = dtmsg[kmsg]
     domTooltip(ele, msg)
-}
-
-
-function parseText(contentPaste) {
-    contentPaste = trim(contentPaste)
-    contentPaste = replace(contentPaste, '\r\n', '\n')
-    contentPaste = replace(contentPaste, '\r', '\n')
-    let pRows = sep(contentPaste, '\n')
-    let pData = []
-    each(pRows, (v) => {
-        if (trim(v) !== '') {
-            let s = split(v, '\t')
-            pData.push(s)
-        }
-    })
-    return pData
 }
 
 
@@ -2169,11 +2150,29 @@ export default {
             //stopEditing, 停止cell的編輯狀態
             vo.getApi().stopEditing()
 
+            //dataPasted, 每次paste事件所得之文字只用一次: 未收到paste事件之Ctrl+V(如宿主攔下該事件)不貼上前一次之內容
+            let dataPasted = vo.dataPasted
+            vo.dataPasted = ''
+
             //pasteText
-            vo.pasteText(vo.dataPasted, showRowIndNow, showColKeyNow)
+            vo.pasteText(dataPasted, showRowIndNow, showColKeyNow)
 
         },
 
+        /**
+         * 將試算表(Excel等)複製儲存格所得之純文字貼至表格，以鍵盤Ctrl+V貼上時亦由本函數處理；須表格存在，元件或ag-grid銷毀後呼叫會拋錯
+         *
+         * 文字之解析：列分隔為\r\n、\n、\r皆可，欄分隔為\t，各列欄數可不同；結尾恰一個列分隔不算一列，其餘空白列、空白儲存格與儲存格之頭尾空白皆保留；以"起首且有成對之結尾"，引號內含列分隔或\t之儲存格，去除外層引號並將""還原為"，其餘儲存格之"照原文；text非字串或為空字串時不變更任何儲存格
+         *
+         * 寫入：自起點格依畫面之列序與欄序(略過隱藏欄；起點在固定欄時只貼至固定欄，否則只貼至非固定欄)逐格寫入，空白儲存格寫入空字串，即清除該格原值；某列沒有給予之欄不變更；整列空白之列，複製多欄者各欄皆清除(該列仍有\t)，沒有\t者只有一個空白儲存格，只清除起點欄；沒有可寫入之儲存格時不更新表格；超出表格之列與欄略過；不可編輯之儲存格(opt.kpCellEditable)略過；值一律以字串寫入，不依原值型別轉換
+         *
+         * 2.1.103(含)以前會先去除全文與各列之頭尾空白(含\t)並捨棄空白列，致首欄空白之列左移一欄、列尾之空白儲存格不變更、空白列之後各列上移，且以首列之欄數為全部列之欄數；其後版本依上述規則
+         *
+         * @param {String} text 輸入欲貼上之純文字字串
+         * @param {Number} [showRowIndNow=null] 輸入起點格於畫面(經表頭過濾、filterall與排序後)之列索引整數，由0起算，null代表首列，預設null
+         * @param {String} [showColKeyNow=null] 輸入起點格之欄位key字串，null代表首欄(首欄為隱藏欄或固定欄時不變更任何儲存格)，預設null
+         * @throws {Error} 表格不存在(元件或ag-grid已銷毀)時拋錯
+         */
         pasteText: function(text, showRowIndNow = null, showColKeyNow = null) {
             // console.log('methods pasteText', text, showRowIndNow, showColKeyNow)
 
@@ -2267,7 +2266,7 @@ export default {
             }
 
             //dataPaste
-            let dataPaste = parseText(text)
+            let dataPaste = parsePasteText(text)
             //console.log('dataPaste', dataPaste)
 
             //default
@@ -2278,23 +2277,12 @@ export default {
                 showColKeyNow = mShowColKeys[0]
             }
 
-            //pasteRowMax, pasteColMax
-            let pasteRowMax = null
-            let pasteColMax = null
-            try {
-                pasteRowMax = size(dataPaste)
-            }
-            catch (err) {
-                //console.log('無法計算貼上數據列的總量', err)
-                return
-            }
-            try {
-                pasteColMax = size(dataPaste[0])
-            }
-            catch (err) {
-                //console.log('無法計算貼上數據行的總量', err)
-                return
-            }
+            //pasteRowMax, pasteColMax, 各列欄數可不同, 故取各列之最大欄數
+            let pasteRowMax = size(dataPaste)
+            let pasteColMax = 0
+            each(dataPaste, (v) => {
+                pasteColMax = Math.max(pasteColMax, size(v))
+            })
 
             //paste
             let i = -1
@@ -2365,6 +2353,11 @@ export default {
                             let node = mShowNodes[showRowIndNow + j]
                             // console.log('pasteRowInd', pasteRowInd, 'node.id', node.id)
 
+                            //check, 該列沒有給予此欄之值, 不變更
+                            if (pasteColInd >= size(dataPaste[pasteRowInd])) {
+                                continue
+                            }
+
                             //check, 逐儲存格判斷可否編輯(editable為函數時依該列求值), 禁止編輯之儲存格故跳過, i的增加還是得照常處理, 也就是只有不能編輯儲存格的數據不變更
                             if (!isCellEditable(column, node, onError)) {
                                 continue
@@ -2388,6 +2381,11 @@ export default {
 
             }
 
+            //check, 沒有可寫入之儲存格(沒有文字、皆不可編輯、超出表格等)即不更新表格, 亦不改動宿主之opt.rows
+            if (size(writes) === 0) {
+                return
+            }
+
             //save, 並只紀錄需變更的rows; 寫入判斷可否編輯所依之那一列(node.data), 不以node.id索引vo.rows: filterall生效時rowData為過濾後之子集, node.id為子集索引, 與vo.rows索引不同; node.data與vo.rows之列為同一物件(applyTransaction亦依此比對)
             each(writes, ([node, trueColKey, pasteValue]) => {
                 node.data[trueColKey] = pasteValue
@@ -2395,9 +2393,7 @@ export default {
             })
 
             //pinnDirty, 貼上就地改各列欄位值(列陣列與各列物件之參照不變), 標記待重算置頂置底列, 由其後ag-grid之rowDataUpdated於rowsChange之後重算
-            if (size(updateRows) > 0) {
-                vo.pinnDirty = true
-            }
+            vo.pinnDirty = true
 
             //applyTransaction, 只變更必要資料加速, 注意記憶體得用原始記憶體, 也就是updateRows得使用原始vo.rows來給予欲變更之rows, 否則applyTransaction會無法找到原始數據物件進行更新
             api.applyTransaction({ update: updateRows })
@@ -4023,7 +4019,7 @@ export default {
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 24 2026 04:30:12 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sun Dec 27 2026 00:13:05 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>
