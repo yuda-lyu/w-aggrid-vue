@@ -1,0 +1,44 @@
+# 累積經驗(較早之章節)
+
+本檔由 `experience.md` 於 2026-12-26 抽出(只搬移,標題與內容不變),索引見該檔.內文之「本檔」「上節」等為抽出前之說法.
+
+### 2.9 診斷輸出(console)不印資料值(R28,2026-11-24 tag1,排程第 605 項)
+
+- **現況要實測,不憑讀碼**:修前以宿主頁(`test/pages/consoleNoValues.html`)逐站觸發,實測 12 個 console 站點皆含使用端之值或錯誤本體(錯誤本體含堆疊與頁面網址、檔案路徑);另實測 `silent`、`quiet`、`verbose: false`、`debug: false`、`log: false`、`logDetail: false`、`funLog: () => {}` 等候選選項皆無法關閉(8 組 × 2 案各仍 1 則輸出).
+- **單一出口之作法**:`getDiag(元件 opt, DIAG_CFG)` 於**每次輸出時**才建立(`getDiag` 於建構時取 opt 快照,故逐次建構才使 opt 執行中變更即時生效;X1 守護);呼叫端以薄函數 `logUseDefault`、`logUseDefaultOpt`、`logErr`、`logFixed` 帶 `vo`,不在各站內聯 `getDiag`.規則只留一處:不另寫 mask、brief、shape.`diag.shape`(wsemi `getDiagShape`)給值之形狀,`diag.brief`(`getDiagBriefErr`)給錯誤類別與白名單內代碼.
+- **safe 之鍵名須宣告於 `safeKeys`**,白名單外之鍵被丟棄且不報錯(漏宣告時輸出少一個鍵而不是失敗;C14–C16 以變異守護).safe 之字串值不做控制字元替換,但以物件屬性印出(Node 與 devtools 皆轉義),故結構性鍵名(欄位 key、字典鍵名)可放 safe;使用端之值只能經 `diag.shape`.
+- **getDiag 之 level 只有 `error` 與其餘(`log`)**:已移除鍵之警告原為 `console.warn`,改後為 `console.log`(e2e-display-slots S5、S7 之 type 篩選由 `warning` 改 `log`);已列回饋建議 wsemi 增 `warn`.
+- **相依套件之輸出不歸本規則,且無從關閉**(**`downloadExcelFileFromData` 之部分已於 2026-11-26 解除:wsemi 1.9.79 起提供診斷出口,本套件以本地 funLog 接走,見 2.10**):寫檔器失敗時 wsemi `downloadExcelFileFromData` 自行 `console.log(u8a.error)`(錯誤本體含堆疊),`funLog` 不影響;D_write_fail 第一次跑時以「全部 console 輸出不含堆疊」失敗才發現.判斷是否本套件之輸出看**第一引數是否為 `[w-aggrid-vue]` 前綴字串**(`test/tools/consoleCapture.mjs` 之 `own`);canary 掃描仍涵蓋全部輸出.新增 console 站點之測試前,先以 `tmp` 探測腳本印出該案全部 console 項目(含非本套件者).
+- **Playwright 擷取 console**:`m.text()` 對物件引數只給預覽(`{errType: Error}`,鍵序依物件、字串無引號),對 Error 之 `jsonValue()` 為 `{}`;驗「不含值」同時掃 `text()` 與各引數 `JSON.stringify`,驗「恰為」用各引數之 `jsonValue()` 陣列.
+- **catch 站點之觸發**(R03 記載之「無法以操作觸發」三處):替換該實例 `getApi()` 回傳物件之方法(`sizeColumnsToFit`、`getFilterModel`、`refreshCells`;`getApi()` 每次回同一物件)再呼叫 `fitColumns(false)`、`triggerFilterChange('t')`、`finishFade(hd, true)`(hd 為自建物件,須含 `el`、`fn`、`timer`、`timerCap` 供 `unwatchFade`);寫檔 reject 以 `window.URL.createObjectURL = () => { throw ... }` 造成(wsemi `downloadFileFromBlob` 取該函數).首輪變異 W17(寫檔 catch 站)存活即因只造了 `{ error }` 路徑,補 `write_reject` 後擊殺.
+- **靜態鎖測試之掃描器須有正向對照,且正規式要處理 CRLF**:`src/components/WAggridVue.vue` 為 CRLF,以 `\)\n` 結尾之正規式於 CRLF 下恆不命中,迴圈 0 次而測試空轉(首輪 S06 變異存活因此);鎖測試對「命中數」本身下斷言(label 10 個)並將 F 正規化為 LF.對建置設定之守護斷言須是整行相等,不是子字串(S09 之 `xx: 1` 變異存活因 `fns: 'WAggridVue.vue'` 子字串仍命中).
+- **dist 壓縮後函式名被改寫**(`diagOf`→`EL`、`logFixed`→`SL`、`logErr`→`xL`、`logUseDefault`→`DL`、`logUseDefaultOpt`→`RL`,每次建置固定,內容相同則位元組相同):變異以字串取代 dist,錨點用呼叫形(含字面之 label 與參數),每項須恰出現 1 次;改 src 重建後名稱可能改變,變異腳本之錨點須重核.
+- **範例碼之 console 不屬套件輸出**:`src/App*.vue` 去註解行後 69 處,不在 dist(`toolg/gDistRollupComps.mjs` 只打包 `src/components/WAggridVue.vue`),`unit-diagSites` DS5 守護此事實.
+
+### 2.10 相依之固定詞彙函數:取回原生原因而輸出仍為本套件一則(R28 規則 5,2026-11-26 oag492k,排程第 492 項批 10 之連動)
+
+- **起因**:wsemi 1.9.79 起寫 Excel 之函數(`downloadExcelFileFromData`、`getExcelU8ArrFromWorkbook`、`getExcelU8ArrFromData`)於寫檔器拒絕時回傳之 `{ error }` 由寫檔器之 `Error`(訊息帶分頁名稱等輸入內容)改為固定詞彙字串(`can not convert data to Excel`、`can not convert wb to Excel`),原生錯誤改只經其診斷出口(`opt.funLog`、`opt.logDetail`).連動紅 19 格:`api-consoleNoValues` 之 D/F/L_write_fail 3 格(`errType` 由 `TypeError` 變 `string`、細節不含 `TypeError`)與 `unit-hucre-limits` 16 格(以 `/Sheet name/`、`/Column index 16384/` 比對 `r.error.message`).
+- **先實跑再接線**(探測腳本一次印全 5 種呼叫形):①未給 opt,寫檔器拒絕 → wsemi **自行 `console.log` 一則**(`[wsemi downloadExcelFileFromData] can not convert workbook to Excel` 加 `{ errType }`;`_writeXlsxSafe` 於本函數傳 `bAlways=true`;`getExcelU8Arr*` 預設靜默,兩者不對稱);②給 `funLog` → 呼叫一次、第 3 引數為遮罩後之錯誤副本(內建類別同類別、訊息保留與堆疊;hucre 自訂類別為 `Error` 外殼加自有 `name`)、不寫 console;③`funLog` 與 `logDetail` 並給 → `funLog` 優先、不寫 console(行為等價,故「不給 logDetail」只能靠靜態鎖 DS8 擋);④成功路徑不呼叫;⑤`fileName` 含 NUL 等於診斷出口之前即回 `{ error }` 者**不呼叫 funLog**.
+- **作法**:`downloadCore` 給 wsemi 本地 `funLog`(旗標加值,不以 `cause === null` 判斷有無取回)、不給 `logDetail`、不轉交使用端 `opt.funLog`;**有取回者直接以取回之錯誤作 `logErr` 之 err**——不包 `Error.cause`(同批 w-sync-webdata 因要外拋事件而接 `cause`;本庫錯誤只入 `logErr`,包一層會使 `diag.brief` 之 `errType` 變 `Error`,M7 變異證其被擊殺);未取回者用 wsemi 之固定詞彙字串(`errType` 為 `string`).
+- **測試之寫法**:`wsemiOut`(第 1 引數以 `[wsemi ` 起首之 console 項)於 D/F/L/N 各格斷言為 0——修前只靠 `own()` 過濾,wsemi 之輸出被排除在斷言外而不被發現;`D2_` 之訊息原文取自同案例 `?fl=collect` 之細節(不寫死 V8 之訊息);`X2` 於同一頁連續觸發三次(拒絕 → NUL → 拒絕),擋「取回之狀態外提至模組層」之變異(單頁單案之格測不到);`write_fileNul` 專驗未取回之分支.
+- **`unit-hucre-limits` 之原因斷言**:以 `getExcelU8ArrFromWorkbook(wb, { funLog })` 取回 `名稱: 訊息`,逐條件斷言 hucre `_validate.mjs` 之訊息片段(`is 32 characters`、`contains "<c>"`、`starts or ends with an apostrophe`、`reserved by Excel for change tracking`、`Column index 16384`),另 1 格斷言四類條件之原因互異;原因壓平為單一訊息(U1)、不取回(U2)、只留通用前綴(U3,即舊斷言 `/Sheet name/` 之等級)各被 15、18、18 格擊殺.hucre 升版若改訊息,這些格先紅,屬預期之提醒(R16 升版時).
+- **測 dist 之連動**:`api-`／`e2e-` 皆以 `dist/` 為受測對象,改 src 後須 `node toolg/gDistRollupComps.mjs`;變異腳本之錨點若跨行須用 CRLF(`src/components/WAggridVue.vue` 為 CRLF;Git Bash 之 `grep -c $'\r'` 對它回 0 而誤判為 LF,以 node 讀位元組核對).變異腳本之 finally 還原 src 並重建 dist,以雜湊比對修後之 dist 快照.
+- **獨立複審(sonnet,唯讀)之採納**:同頁連續案(X2)、DS8 改為整族名正規式與匯入形式全掃、DS7 補 `funLogWsemi`、帳本之類別措辭與格數;未採:`e2e-setup.mjs` 之 `writeXlsx` 於失敗時之明確錯誤訊息(已 fail-closed,屬夾具改進,低優先).
+
+### 2.11 filterall 與列拖曳、寫回後 vo.rows 同步、置頂/置底列重算(R23 規則 5–7、R29,2026-12-15 ag157)
+
+- **先列「改變途徑 × 置頂/置底」表並逐格實測改前**(探測宿主頁產生函數輸出全部數據之函數、計次、記事件時序;一格一個全新瀏覽器):17 途徑中 16 途徑至少一側過時,置頂比置底更嚴重(儲存格編輯只重算置底),只有 filterall 改變本即正確(`rowDataUpdated` 觸發 `rowsChange` 但不重算).讀碼推論之範圍(原 #23 只列列拖曳)遠小於實測.
+- **ag-grid 之 `suppressRowDrag` 可執行期變更**(`addManagedPropertyListener`,`main.esm.mjs:16742`),`:suppressRowDrag="hasFilterall"` 綁在 `<ag-grid-vue>` 即時生效,不必 `setGridOption`;但 `doManagedDrag`(`18497`)只檢查 `shouldPreventRowMove`(排序、表頭過濾、群組)不檢查 `suppressRowDrag`,**已開始之拖曳不會中止**,故須另在寫回處守門(`triggerRowDragChange` 開頭).拖曳途中改 filterall 後放開,ag-grid 仍照常發 `rowDragEnd`/`rowDragLeave`(RF2、RF3 實測).
+- **表頭過濾時 ag-grid 自行隱藏把手**(`shouldPreventRowMove`:`isAnyFilterPresent`),拖曳途中才套用表頭過濾者,其後之移動被 `doManagedDrag` 忽略,放開時 `forEachNode` 含被過濾掉之節點,`opt.rows` 列數不減(RF5、RF6 修前即綠,釘住);原帳本註記「未實測」已改為已實測.
+- **`.ag-row-drag` 之 DOM 順序不等於畫面順序**:過濾、換數據後 ag-grid 之列元素重用,`locator.nth(i)` 會取到畫面上別列之把手(RF4 首版於「清除過濾後拖曳」得 a0、a2、a1);`dragLib.dragRow` 改為取全部可見把手依 y 排序後再取第 from、to 個.
+- **Leave 路徑之終點**:移出表格下緣放開時,被拖曳列落在末位(5 列表拖列 0 到列 2 後移出,得 a1、a2、a3、a4、a0,非 a1、a2、a0、a3、a4),測試之預期須以拖到末列為準(RS2).
+- **`vo.rows` 同步不增加載入次數**:`set(vo, 'opt.rows', rowsFull)` 後先 `vo.rows = rowsFull`,`changeOpt` 其後之 `vo.rows = vo.opt.rows` 為同參照不再通知;`rowsChange` 與 `rowDataUpdated` 各仍恰 1 次(修前即 1 次,RS1、RS2 斷言).修前之實害不只是回呼內讀到舊序:`pasteText` 以舊 `vo.rows` 回寫 `opt.rows`,使畫面亦回到舊序(RS3).
+- **置頂/置底列重算之時序**:Vue 之 `$nextTick` 先於 ag-grid 之 `rowDataUpdated`(後者以 setTimeout 0 送達),故 `changeOpt` 之 `$nextTick` 補算若遇 `opt.rows` 已指到新陣列須讓位給 `agRowDataUpdated`(維持「rowsChange 先於重算」之既有時序,同 `agCellChange`);只有就地改 `opt.rows`(push、splice)與換產生函數這類 ag-grid 不通報者才由補算處理.以快照(列陣列參照、各列參照與列序、已套用之產生函數)判斷是否已變,filterall 改變(數據未變)即不重算;貼上就地改欄位值而參照不變,另以 `pinnDirty` 標記.快照為非響應式(`created` 內指派,不列入 `data`,免對快照陣列另做響應式處理),50k 列時 `rows.slice()` 與逐項比對之成本見規則帳本 R29.
+- **就地改列內欄位值無從偵測**(Vue 2 對無相依處之屬性賦值不通知、ag-grid 無事件、主表同樣不更新),列為已知不修並以 PN6 釘住邊界;就地 `push`/`splice` 時 `changeParam` 因相依 `opt.rows` 之陣列觀察者而重跑 `changeOpt`,置頂/置底可補算,但主表因 ag-grid 以參照比對 `rowData` 而不更新,二者此時可能不一致.
+- **產生函數拋錯**:Vue 正式版(`vue.min.js`)對事件處理中之錯誤以 `console.error` 記錄(非 pageerror),測試以 console 之 error 比對訊息;不更新快照,下次改變再試(PN20).
+- **測試設計之教訓**:逐途徑之斷言須含「呼叫次數」與「事件時序」,只驗畫面文字抓不到重複重算;每案於動作後等靜止再加 700ms 靜止窗才讀計數;PN18(filterall 不重算)修前即綠,屬「保留」案,以變異(filterall 改變也重算)驗其鑑別力.
+- **`.vue` 不在 mutcheck 之機械變異範圍**(只作用 `.mjs`/`.js`/`.cjs`;`--dry` 對本套件為 0 變異):改以人工變異取代——測試載入 `dist/`(minified UMD),變異以字串取代作用於 dist 之副本(每處須在檔內恰出現 1 次,先 `split(from).length - 1` 核對;錨點取 minified 之第一處而非內嵌原始碼字串),跑相關 e2e 檔,`finally` 還原並以雜湊核對.D 類(列拖曳)跑 e2e-rowDragFilter 與 e2e-rowDrag,P 類(置頂置底)跑 e2e-pinnedRows;每項各約 1~1.7 分,全部 32 項約 40 分.「重算多做一次」類變異(同一函數呼叫兩次)用呼叫次數斷言擊殺,畫面文字斷言抓不到.
+- **外審(sol,唯讀,B 類)之收穫與盲點**(2026-12-15,13 條,耗時約 5.8 分,47 次工具呼叫皆為相對路徑之 `rg`):最有價值者為**「寫回前未核對節點批仍代表目前 `opt.rows`」**(#1、#6、#9,修前即有,見 R23 已知限制)與**「R23 規則 6 以放開前為界、實作以 Leave 觸發當下為界」**(#5,改文字並加 RF7 釘住);RF5/RF6 排序後才比欄值而放過物件複製(#8,補身分斷言)亦屬實.誤讀與無法判定者(#9、#12)皆依賴 ag-grid-vue 之事件派送順序,審查副本只含 ag-grid 之節錄故無法判定,已誠實標示.**教訓**:①寫回類功能之測試須含「終止回呼內宿主改資料」與「拖曳進行中宿主就地增刪列」兩類案(本輪只測了銷毀表格 RD9);②測「不丟列」之斷言須比物件身分,不只比欄值;③帳本規則之界線文字須指明是哪個事件(終止回呼觸發當下),避免以使用者之直覺時點(放開)代替.
+
+- **人工變異跑完才見之三件事**(2026-12-15 ag157,32 項):①**存活者揭示測試缺口**:P20(重算後不清除「待重算」標記)首跑存活——原 20 格無任何案於貼上之後再改 filterall;凡「旗標、快照、去重標記」類之狀態,須有「該旗標用過一次後,下一個無關變動不得再觸發」之案(PN21),只驗「第一次有觸發」抓不到旗標未清.②**取代錨點寫錯不等於擊殺**:P18 之錨點出現 0 次,執行器正確回報「未執行」而非存活;凡變異表須逐項核對有無「錯誤/未執行」列,修正錨點重跑,不得以「0 存活」帶過.③**非特異擊殺要另標**:P22、P23(已套用之產生函數不記錄於快照)使每次資料事件皆重算而表格永不靜止,首案 `beforeEach` 之 `waitGridIdle` 逾時即全檔中止,雖整檔轉紅,卻不知哪條斷言守護該行為;報告列為「擊殺(非特異)」,並於待辦記需特異案.另:以 `| head` 接管線之背景指令,輸出檔直到結束才寫入,進度改讀變異執行器之 `result.json`(每項寫一次)而非輸出檔;Monitor 逾時(10 分鐘)後須重掛或改以結束條件之背景等待.
+- **50000 列耗時量測之設計**:量「呼叫 `opt.rows = 新陣列` 至 `rowsChange` 回呼內 `setTimeout 0`」才含修後在 `agRowDataUpdated` 內同步執行之重算;換數據用預先產生之兩組陣列輪流指派(排除產生列之成本);產生函數累計呼叫數 = `agReady` 1 + 暖機 1 + 換數據次數,換算前先確認基準;修前修後與有無產生函數交錯執行 2 輪,中位數之離散約 ±10 ms,以此判讀「+0~18 ms」為雜訊範圍內.

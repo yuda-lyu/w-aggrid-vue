@@ -1,0 +1,38 @@
+# 規則帳本:診斷輸出
+
+本檔為 `rulebook.md` 之分冊(2026-12-26 起,只搬移),總說明與〈分冊索引〉見該檔.內文之「本檔」「上節」「下表」等為拆分前之說法,所引之條號與節依〈分冊索引〉找到所在之檔.
+
+### R28 診斷輸出(console)一律經單一出口 diagOf:預設只印固定詞彙、鍵名、值之形狀與錯誤摘要,不印資料值
+
+- **規則**(跨套件規格〈診斷輸出與遮罩〉D1 單一實作、D2 預設不輸出資料值、D4 永不拋錯;2026-11-24,排程第 605 項,主控派工;修前實測見 state.md):
+  1. 元件碼(`src/components/*`)**不直接呼叫 `console`**;一切輸出經模組層 `diagOf(vo)`(wsemi `getDiag(元件 opt, DIAG_CFG)`,不自寫遮罩、摘要或形狀函數;`DIAG_CFG.safeKeys` 為 `valueShape`、`localeKey`、`colKey`),經四個薄函數:`logUseDefault`(R01,12 站)、`logUseDefaultOpt`(元件 prop,3 站)、`logErr`(錯誤,6 站)、`logFixed`(固定詞彙,4 站);呼叫皆以元件實例 `vo` 為第一引數(opt 於**輸出時**才讀,執行中變更即時生效).
+  2. **預設輸出**只含:label(固定詞彙,不內插使用端給之值或錯誤訊息)與 safe 物件:`valueShape`(`diag.shape(值)` ⇒ `(string)`、`(number)`、`(boolean)`、`(array, length=N)`、`(keys: a,b)`、`(boxed)`…,**永不輸出值**)、`localeKey`(opt.localeText 之字典鍵名)、`colKey`(欄位 key)——鍵名為結構,非資料值——與 `errType`、`errCode`(`diag.brief(錯誤)` ⇒ 類別與白名單內代碼,**不含訊息原文與堆疊**).
+  3. **使用端選項**(元件 `opt` 之鍵,JSDoc `@vue-prop`):`opt.logDetail === true` ⇒ console 改印遮罩後之細節(使用端給之值、錯誤本體);`opt.funLog` 為函數 ⇒ 本套件**全部**診斷輸出(含固定詞彙)只交給 `funLog(label, safe, detail)`(固定詞彙之站無第 3 引數),不寫 console,`() => {}` 即關閉;`funLog` 自身拋錯或回傳 rejected Promise 不影響方法、不外洩(D4).`opt` 本身無效(非物件,如 `'abc'`)時無從攜帶選項,依預設輸出(此時只有固定詞彙之 `opt is invalid...`).預設行為即不印資料值,**不需使用端改碼才安全**.
+  4. 行為不變:無效選項仍用預設(R01)、error 值與 reject 值(R02:`{ msg, err }`、`throw Error`)為對呼叫端之 API 值,不在本規則(非 console);範例碼 `src/App*.vue` 之 console 為宿主端示範(`toolg/gDistRollupComps.mjs` 只打包 `src/components/WAggridVue.vue`,不在 dist),不屬套件輸出.
+  5. **相依之固定詞彙函數(2026-11-26 oag492k,wsemi 1.9.79 起)**:wsemi 之 `downloadExcelFileFromData`、`getExcelU8ArrFromWorkbook`、`getExcelU8ArrFromData` 於寫檔器拒絕時回傳之 `{ error }` 為固定詞彙字串(`can not convert data to Excel`、`can not convert wb to Excel`;原為寫檔器之 `Error`,其訊息帶出分頁名稱等輸入內容),原生錯誤只經其診斷出口 `opt.funLog(label, safe, detail)`(`detail` 為遮罩後之錯誤副本:內建錯誤類別〔`TypeError` 等〕同類別、訊息保留;hucre 自訂類別〔如 `InvalidArgumentError`〕為 `Error` 外殼加自有之 `name`,`errType` 為 `Error`,與遮罩前相同;wsemi 於建活頁簿失敗之路徑 `detail` 可為字串)或 `opt.logDetail` 交出;且 `downloadExcelFileFromData` **未給 funLog、logDetail 時預設自行 `console.log` 一則**(`[wsemi downloadExcelFileFromData] can not convert workbook to Excel` 加 `{ errType }`,`getExcelU8Arr*` 預設靜默).本套件之作法(`downloadCore`,`funLogWsemi`):①給 wsemi **本地** `funLog` 取回原生錯誤(旗標加值;不以 `cause === null` 判斷有無取回);②**不給 `logDetail`**(給了 wsemi 自行寫 console,輸出變兩則;`funLog` 與 `logDetail` 並給時 `funLog` 優先,行為等價但靜態鎖 DS8 擋);③**不轉交使用端 `opt.funLog`**(使用端之 funLog 只收 `logErr` 那一則);④有取回者**以取回之原生錯誤本身作 `logErr` 之 err**(不包 `Error.cause`:包一層則 `diag.brief` 之 `errType` 變 `Error`,失去原生型別),使預設輸出之 `errType` 為原生錯誤之型別(`TypeError` 等)、細節出口(`opt.logDetail`、`opt.funLog` 之第 3 引數)照舊含原生原因;⑤未取回者(wsemi 於診斷出口之前即拒絕:`fileName` 含 NUL 字元)用 wsemi 之固定詞彙字串作 err,`errType` 為 `string`,細節為該固定詞彙;⑥預設輸出照舊不含使用端之值、錯誤訊息原文與堆疊,輸出恆為本套件一則.
+- **單一擁有者**:F 模組層 `diagOf`(`getDiag` 於本檔只呼叫一次);相依固定詞彙函數之呼叫點為 `downloadCore` 之 `downloadExcelFileFromData`(元件碼內唯一).
+- **盤點**:`git grep -nE '\bconsole\b' -- src/components`(去註解後 0 筆);`git grep -nE '\b(logUseDefault|logUseDefaultOpt|logErr|logFixed)\(vo,' -- src/components/WAggridVue.vue`(29 筆:25 個呼叫點〔12+3+6+4〕加 4 個函式定義之參數列).
+- **盤點(相依之固定詞彙函數,規則 5;2026-11-26 oag492k)**:`git grep -nE "from 'wsemi/src/(downloadExcelFileFromData|getExcelU8ArrFromWorkbook|getExcelU8ArrFromData|o2j|obj2str|obj2stru8arr|obj2u8arr|fsReadJson|fsEnsureBins[A-Za-z]*|exec[A-Za-z]*|getObjSize)\.mjs'" -- src toolg test`(wsemi 1.9.79 批 10 之固定詞彙函數全集;wsemi 再升版時依其破壞性變更紀錄補函數名)與 `git grep -nE "downloadExcelFileFromData\(|getExcelU8ArrFromWorkbook\(|getExcelU8ArrFromData\(" -- src toolg test`.站點全集 3 個匯入、3 個呼叫(元件碼 1、測試 2):
+
+| 站點 | 函數 | 判定 | 說明 |
+|---|---|---|---|
+| `src/components/WAggridVue.vue`(`downloadCore`) | `downloadExcelFileFromData` | **已套** | 規則 5:本地 `funLogWsemi` 取回原生錯誤;`api-consoleNoValues` 之 D/F/L/N 之 `write_fail`、`write_fileNul`、T 之 `write_fail`、D2 之 `write_fail`、`write_reject`、X2(同頁連續);DS7、DS8 靜態鎖 |
+| `test/unit-hucre-limits.test.mjs`(`write()`) | `getExcelU8ArrFromWorkbook` | **已套** | 以本地 `funLog` 取回原因(`reason`),逐拒絕條件斷言其訊息片段;`error` 斷言為固定詞彙字串且不含分頁名稱 |
+| `test/tools/e2e-setup.mjs`(`writeXlsx`) | `getExcelU8ArrFromWorkbook` | **刻意不套** | 產製上傳用 xlsx 夾具,只取成功值(`fs.writeFileSync(fp, u8a)`);輸入為本庫自備之合法資料,不讀 `.error` 或其訊息;失敗時 `writeFileSync` 對非位元組之物件拋錯而使該測試失敗(fail-closed) |
+
+  同批之其他固定詞彙函數(`o2j`、`obj2str`、`obj2stru8arr`、`obj2u8arr`、`fsReadJson`、`fsEnsureBins*`、`exec*`、`getObjSize`):本庫 src、toolg、test 皆**未匯入**(0 站).wsemi 1.9.79 批 10 之其他改動:`cstr`(已撤銷 Proxy 回 `''`)、`cint`(opt 讀取)、`isnull`、`isundefined`(以 `===` 判定,偽造標籤之物件改為 false):元件碼之呼叫入參為儲存格值、索引與 `ag-grid` 之參數(非偽造標籤之物件或已撤銷之 Proxy),結果不變(全庫連動跟跑 2026-11-26:除寫檔類 19 格外 588 格通過),非訊息改字,不在本規則.`getDataFromExcelFileU8Arr`(`uploadData`、測試讀回)之 `{ error }` 早已為固定詞彙字串(本批未變),`uploadData` 以 `err: r.error` 交呼叫端(R02)、wsemi 於其內另自行 `console.log` 固定詞彙一則(見第 6 節 #27)——無原生錯誤可取回(wsemi 無診斷出口),屬 wsemi 範圍.
+- **站點**(預設輸出;`[w-aggrid-vue]` 前綴為 R03,表中省略):
+
+| 站點 | label(固定詞彙) | safe | 修前(2026-11-24 實測)印出 |
+|---|---|---|---|
+| downloadCore 之 opt、三掛鉤、useHead、useFormat、fileName、sheetName;showKeys 之 opt、applyOrder;uploadData 之 opt、beforeUpload、uploadMode、parseSheetInd(logUseDefault 12 站) | `<方法名>: invalid <鍵>, use default <鍵> <預設>` | `{ valueShape }` | `invalid <鍵>[<使用端給之值>]`(字串與數值顯示原值) |
+| changeOpt 之 localeText、showOverlayWhenFilteredEmpty、localeText 各鍵(logUseDefaultOpt 3 站) | `opt.localeText is invalid, use default {}`、`opt.showOverlayWhenFilteredEmpty is invalid, use default true`、`opt.localeText[<key>] is invalid, use default text` | `{ valueShape }`(各鍵另有 `localeKey`) | `…is invalid[<值>]…`(鍵名在 label 內) |
+| downloadCore 寫檔之 `{ error }` 與 `.catch`(2 站) | `<方法名>: can not write excel file` | `{ errType, errCode? }`(`{ error }` 站之 `errType` 為取回之寫檔器原生錯誤之型別,如 `TypeError`;wsemi 於診斷出口前即拒絕者〔fileName 含 NUL〕為 `string`;規則 5) | 印出錯誤本體(訊息原文與堆疊,可能含儲存格內容) |
+| fitColumns、triggerFilterChange、finishFade 之 catch(3 站) | `fitColumns:`、`triggerFilterChange:`、`finishFade:` | `{ errType, errCode? }` | 印出錯誤本體(含堆疊與頁面網址、路徑) |
+| pasteText 之 kpCellEditable 拋錯(1 站,同欄同次貼上一次) | `pasteText: kpCellEditable threw, the cell is treated as not editable` | `{ colKey, errType, errCode? }` | `kpCellEditable[<欄>] threw…: <使用者函數所拋出之訊息原文>`(含該列之值) |
+| changeOpt 之 opt、opt.keys、opt.rows 無效與已移除鍵警告(logFixed 4 站) | 原文不變(固定詞彙) | 無 | 同左(已移除鍵警告原為 `console.warn`,改為 `console.log`) |
+
+- **刻意不套/範圍外**:①error 值與 reject 值(R02)非 console;②範例碼之 console(`src/App*.vue`,2026-11-24 實測去註解行後 69 處 `console.log`、分布於 28 檔,印宿主端自己呼叫元件方法之結果、回呼參數與 catch 到之錯誤〔宿主之 `console.log(err)`〕,為示範宿主寫法之用途,不是套件輸出);③ag-grid、w-component-vue 等相依套件自身之輸出;④wsemi `getDiag` 之 level 只有 `log`、`error`,已移除鍵警告原 `console.warn` 之等級降為 `log`(已列回饋,建議 wsemi 增 `warn`).
+- **測試**:`test/api-consoleNoValues.test.mjs`(各站預設輸出恰為預期、不含 CANARY 值與堆疊;`funLog` 逐站接線;`logDetail` 代表站;空函數、拋錯、rejected Promise 之容錯;規則 5:D/F/L/N 各格斷言 console 無 wsemi 自行輸出〔第 1 引數以 `[wsemi ` 起首〕、`D2_write_fail`、`D2_write_reject` 斷言預設輸出不含原生錯誤之訊息原文〔原文取自同案例 funLog 之細節〕、`write_fileNul` 驗未取回原因之分支)、`test/e2e-consoleNoValues.test.mjs`(使用者真滑鼠加真鍵盤 Ctrl+V 之貼上路徑)、`test/unit-diagSites.test.mjs`(DS0–DS8:站點全集與單一出口之靜態鎖;DS8 鎖相依固定詞彙函數之匯入全集、唯一呼叫點之形狀、不給 logDetail、不轉交 opt.funLog)、`test/unit-hucre-limits.test.mjs`(以本地 funLog 取回寫檔器拒絕之原因,逐條件斷言);既有之 R01、R03、R10、R22 斷言之期望字串隨之改為新格式(api-localeText AL6;e2e-overlay OV23、OV24;e2e-display-slots S5、S7;e2e-download-extended 之 S_*、O_*;e2e-pasteEditable PT9、PT18;e2e-showKeys SK6*、SK12;e2e-upload-matrix 之 U9*、U10、U12、R_*).
+- **已知限制**:相依套件之 console 輸出不經本出口,見第 6 節 #27(`downloadExcelFileFromData` 寫檔失敗時之自行輸出已於 2026-11-26 解除:本地 `funLog` 接走,規則 5;其餘 wsemi 之 `domDetect`、`getDataFromExcelFileU8Arr` 之固定詞彙輸出仍不經本出口).
+- **來源**:排程第 605 項(主控 2026-11-24 派工);跨套件規格〈診斷輸出與遮罩〉D1、D2、D4、§2(`getDiagShape`、`getDiagBriefErr`、`getDiag`);同項 w-conver-hapi 2.1.43 之作法(單一出口、`logDetail`／`funLog`).

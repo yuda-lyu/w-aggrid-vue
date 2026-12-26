@@ -17,9 +17,20 @@
         <w-aggrid-vue id="p3" ref="p3" style="width:600px;" :height="150" :opt="opt.p3"></w-aggrid-vue>
         <div>p4: b 不可編輯</div>
         <w-aggrid-vue id="p4" ref="p4" style="width:600px;" :height="150" :opt="opt.p4"></w-aggrid-vue>
+        <div>p5: 4 列, 供驗資料之對位(空白儲存格、空白列、含換行之儲存格、各列欄數不同)</div>
+        <w-aggrid-vue id="p5" ref="p5" style="width:600px;" :height="220" :opt="opt.p5"></w-aggrid-vue>
+        <div>p6: 各欄型別(文字、數字、日期物件、日期字串、布林、物件)</div>
+        <w-aggrid-vue id="p6" ref="p6" style="width:1300px;" :height="150" :opt="opt.p6"></w-aggrid-vue>
     </div>
     <script>
         Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
+        //window.__rc, 各表 opt.rowsChange 送出之 rows(送出當下之 JSON 字串; 送出者與 opt.rows 同一記憶體, 不轉存會看到其後之值)
+        window.__rc = { p5: [], p6: [] }
+        let rec = function(id) {
+            return function(rows) {
+                window.__rc[id].push(JSON.stringify(rows))
+            }
+        }
         let mk = function(ext) {
             return Object.assign({
                 keys: ['a', 'b', 'c'],
@@ -37,6 +48,21 @@
                         p2: mk(),
                         p3: mk({ kpHeadHide: { b: true } }),
                         p4: mk({ kpCellEditable: { a: true, b: false, c: true } }),
+                        p5: mk({
+                            rows: [0, 1, 2, 3].map(function(i) {
+                                return { a: 'a' + i, b: 'b' + i, c: 'c' + i }
+                            }),
+                            rowsChange: rec('p5'),
+                        }),
+                        p6: {
+                            keys: ['s', 'n', 'd', 'ds', 'k', 'o'],
+                            defHeadFilter: false,
+                            defCellEditable: true,
+                            rows: [0, 1].map(function(i) {
+                                return { s: 's' + i, n: i + 1.5, d: new Date(Date.UTC(2026, 0, i + 1)), ds: '2026-01-1' + i, k: i === 0, o: { v: i } }
+                            }),
+                            rowsChange: rec('p6'),
+                        },
                     },
                 }
             },

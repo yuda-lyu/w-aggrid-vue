@@ -9,6 +9,7 @@ import getDataFromExcelFileU8Arr from 'wsemi/src/getDataFromExcelFileU8Arr.mjs'
 import getExcelWorkbookFromData from 'wsemi/src/getExcelWorkbookFromData.mjs'
 import getExcelU8ArrFromWorkbook from 'wsemi/src/getExcelU8ArrFromWorkbook.mjs'
 import { launchBrowser, openCasePage, waitUntilExist, waitGridIdle, pollUntil } from './e2eLib.mjs'
+import { getDistFile, distFromEnv } from './srcDist.mjs'
 
 
 //projRoot, 本模組位於 test/tools/, 上兩層為專案根; 相對路徑一律由此解析
@@ -103,12 +104,13 @@ async function routeExternal(page, hits) {
 }
 
 
-//routeLocalDist, 範例頁以相對路徑 ../dist/w-aggrid-vue.umd.js(file:, 不經 routeExternal)載入之本套件 dist, 一律改由專案 dist/ 供應並記為 mapped 'w-aggrid-vue'
+//routeLocalDist, 頁面以相對路徑(../dist/ 或 ../../dist/)載入之本套件 w-aggrid-vue.umd.js(file:, 不經 routeExternal), 改由 fpDist 供應並記為 mapped 'w-aggrid-vue'
+//fpDist 預設為專案 dist/(環境變數 E2E_DIST_DIR 可改指, 見 srcDist.mjs); 自現行 src 打包之測試檔由 openPage 之選項 fpDist 給予
 //docs/dist 是 genDocsDist 自 dist 複製之發布副本, 改 src 重建 dist 後可能尚未同步; 以路由供應使範例頁測到的恆為本地 dist, 不受副本新舊影響
-async function routeLocalDist(page, hits) {
+async function routeLocalDist(page, hits, fpDist) {
     await page.route(/^file:\/\/.*\/dist\/w-aggrid-vue\.umd\.js$/, async (route) => {
         hits.mapped.push('w-aggrid-vue')
-        await route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(projRoot, 'dist', 'w-aggrid-vue.umd.js')) })
+        await route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(fpDist) })
     })
 }
 
@@ -123,9 +125,10 @@ export function assertRouted(ctx) {
 //openPage, 每案例一個新瀏覽器與新頁面(launchBrowser 六旗標), 收集 console 與 pageerror, 開頁後等表格靜止
 //idle 為 false 時只等首批儲存格出現(頁面自帶計時器而須觀察其中間狀態者, 等靜止會錯過中間狀態)
 //downloadsPath 為下載之暫存目錄(該測試檔之 test/_tmp/<名稱>/), 未給時由 Playwright 置於系統暫存區; 暫存之下載檔於瀏覽器關閉時刪除
+//fpDist 為頁面所載入之 w-aggrid-vue.umd.js 改用之檔(絕對路徑, 供 srcDist.mjs 之 buildSrcDist 產物), 未給時為專案 dist/(環境變數 E2E_DIST_DIR 有給時為該夾)
 //initScript 為頁面載入前注入之腳本(函數或字串, Playwright addInitScript), 供記錄頁面自帶計時器所產生之中間狀態(不受負載下計時器延遲影響)
 export async function openPage(url, opt = {}) {
-    let { viewport = VIEWPORT, routeExternalResources = false, minCells = 1, idle = true, downloadsPath = null, initScript = null } = opt
+    let { viewport = VIEWPORT, routeExternalResources = false, minCells = 1, idle = true, downloadsPath = null, initScript = null, fpDist = null } = opt
     let browser = await launchBrowser(downloadsPath ? { downloadsPath } : {})
     let ctx = {
         browser,
@@ -147,7 +150,10 @@ export async function openPage(url, opt = {}) {
         page.on('download', (d) => ctx.downloads.push(d))
         if (routeExternalResources) {
             await routeExternal(page, ctx.external)
-            await routeLocalDist(page, ctx.external)
+        }
+        //範例頁載入 docs/dist 之副本, 故一律路由; 宿主頁本即載入專案 dist/, 只在改指他處時路由
+        if (routeExternalResources || fpDist || distFromEnv()) {
+            await routeLocalDist(page, ctx.external, fpDist || getDistFile())
         }
         if (initScript) {
             await page.addInitScript(initScript)

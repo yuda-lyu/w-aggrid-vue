@@ -6,7 +6,7 @@
 //④比對畫面儲存格文字、元件之數據與宿主 opt.rows ⑤副作用: 宿主 opt.rows 被改寫(每格新頁面, 無殘留)
 //未涵蓋: 固定欄之貼上規則,記於規則帳本 R13 為未驗
 import assert from 'assert'
-import { openPage, pageUrl, runHostCase, columnTexts, assertNoErrors } from './tools/e2e-setup.mjs'
+import { openPage, pageUrl, runHostCase, columnTexts, waitColumnTexts, assertNoErrors } from './tools/e2e-setup.mjs'
 import { waitGridIdle } from './tools/e2eLib.mjs'
 
 //前置狀態(setup)
@@ -58,6 +58,31 @@ describe('api-pasteText:公開方法 pasteText 之契約', function() {
             for (let col of Object.keys(screen)) {
                 assert.deepStrictEqual(await columnTexts(ctx.page, sel, col), screen[col], `畫面 ${col} 欄`)
             }
+            assertNoErrors(ctx)
+        })
+    }
+
+    //沒有可寫入之儲存格: 不更新表格, 亦不把宿主剛換之 opt.rows 蓋回舊值
+    let noWrites = [
+        ['PA5_emptyText', '文字為空', '', 0, 'a'],
+        ['PA6_notString', '文字非字串', 123, 0, 'a'],
+        ['PA7_readonly', '所對之儲存格皆不可編輯', 'x', 0, 'b'],
+        ['PA8_outOfRows', '起點超出表格', 'x', 9, 'a'],
+    ]
+    for (let [id, title, text, ri, col] of noWrites) {
+        it(`${id} ${title}時不變更: 宿主同一刻換上之 opt.rows 照常生效`, async function() {
+            let { page } = ctx
+            await waitGridIdle(page, { scope: '#p4' })
+            let same = await page.evaluate(([text, ri, col]) => {
+                let vm = window.__vm
+                let rows = [{ a: 'n0', b: 'm0', c: 'k0' }, { a: 'n1', b: 'm1', c: 'k1' }]
+                vm.opt4.rows = rows
+                vm.$refs.p4.pasteText(text, ri, col)
+                return vm.opt4.rows === rows
+            }, [text, ri, col])
+            assert.ok(same, '宿主之 opt.rows 未被改動')
+            await waitColumnTexts(page, '#p4', 'a', ['n0', 'n1'])
+            assert.deepStrictEqual(await columnTexts(page, '#p4', 'b'), ['m0', 'm1'], '畫面 b 欄')
             assertNoErrors(ctx)
         })
     }
