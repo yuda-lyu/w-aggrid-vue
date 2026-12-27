@@ -129,11 +129,11 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(/const DIAG_CFG = \{ safeKeys: \['valueShape', 'localeKey', 'colKey'\] \}/.test(F))
     })
 
-    it('DS3 R28 站點全集: 25 個輸出呼叫點皆為 logUseDefault 12、logUseDefaultOpt 3、logErr 6、logFixed 4, 且第一引數皆為元件實例 vo', function() {
+    it('DS3 R28 站點全集: 27 個輸出呼叫點皆為 logUseDefault 14、logUseDefaultOpt 3、logErr 6、logFixed 4, 且第一引數皆為元件實例 vo', function() {
         let calls = (name) => count(F, new RegExp(`\\b${name}\\(`, 'g')) - count(F, new RegExp(`function ${name}\\(`, 'g'))
         //withVo: 以 vo 為第一引數之呼叫點(函式定義之參數列亦為 (vo, ..., 扣除之)
         let withVo = (name) => count(F, new RegExp(`\\b${name}\\(vo, `, 'g')) - count(F, new RegExp(`function ${name}\\(vo, `, 'g'))
-        let expect = { logUseDefault: 12, logUseDefaultOpt: 3, logErr: 6, logFixed: 4 }
+        let expect = { logUseDefault: 14, logUseDefaultOpt: 3, logErr: 6, logFixed: 4 }
         for (let [name, n] of Object.entries(expect)) {
             assert.strictEqual(calls(name), n, `${name} 之呼叫點數`)
             assert.strictEqual(withVo(name), n, `${name} 之呼叫皆以 vo 為第一引數(opt 於輸出時才讀)`)
@@ -192,9 +192,9 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.strictEqual(count(F, /\bfrom ['"]wsemi/g), imported.length, '元件碼對 wsemi 之匯入皆須為 wsemi/src/<函數>.mjs 之單檔形式')
         assert.strictEqual(count(F, /\bimport\s*\(\s*['"`]wsemi/g), 0, '不得動態匯入 wsemi')
         assert.deepStrictEqual(imported.filter((n) => FIXED.test(n)), ['downloadExcelFileFromData'])
-        //唯一呼叫點: 第 4 引數為只含本地 funLog 之物件
+        //唯一呼叫點: 第 4 引數為只含各欄格式與本地 funLog 之物件
         let calls = [...F.matchAll(/\bdownloadExcelFileFromData\(([^)]*)\)/g)].map((m) => m[1])
-        assert.deepStrictEqual(calls, ['fileName, sheetName, mat, { funLog: funLogWsemi }'])
+        assert.deepStrictEqual(calls, ['fileName, sheetName, mat, { columnFormats, funLog: funLogWsemi }'])
         //本地 funLog 只賦值取回(旗標加值); 有取回者以之為 logErr 之 err, 未取回者用 wsemi 之固定詞彙字串
         let m = F.match(/let funLogWsemi = \(label, safe, detail\) => \{([\s\S]*?)\n {4}\}/)
         assert.ok(m && /hasCause = true/.test(m[1]) && /cause = detail/.test(m[1]), '本地 funLog 須取回 detail 並設旗標')

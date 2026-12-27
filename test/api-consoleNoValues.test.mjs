@@ -3,7 +3,8 @@
 //(fitColumns、triggerFilterChange、finishFade 之 catch 於表格可用時不拋錯, 以替換該實例 api 之方法造成, 屬 setup 例外; 使用者操作之貼上路徑見 e2e-consoleNoValues)
 //每格以 CANARY 字樣(或獨特數字)為使用者給之值, 斷言預設輸出之全部引數(text 與各引數之 JSON)皆不含; 並逐站驗 opt.funLog、opt.logDetail 之接線
 import assert from 'assert'
-import { openPage, pageUrl, runHostCase } from './tools/e2e-setup.mjs'
+import { openPage, pageUrl, runHostCase, useTmpDir } from './tools/e2e-setup.mjs'
+import { buildSrcDist, BUILD_TIMEOUT } from './tools/srcDist.mjs'
 import { captureConsole, own, hasText, PREFIX } from './tools/consoleCapture.mjs'
 
 const P = PREFIX
@@ -16,11 +17,13 @@ let wsemiOut = (items) => items.filter((m) => typeof m.args[0] === 'string' && m
 
 //CASES: 案例 → { desc, items: 預設(未給 funLog、logDetail)時本套件之 console 輸出, 各項為 [label, safe(可省)]; detail: 交 funLog 之細節文字須含之字串(省略者該站無細節); noOpt: opt 本身無效、無法攜帶 funLog }
 let CASES = {
-    //R01 logUseDefault 之各站(downloadCore 6、showKeys 2、uploadData 4)
+    //R01 logUseDefault 之各站(downloadCore 8、showKeys 2、uploadData 4)
     dl_opt: { desc: 'downloadData opt 為字串', items: [[`${P} downloadData: invalid opt, use default opt {}`, V('(string)')]], detail: ['CANARY-DL-OPT'] },
     dl_hook: { desc: 'downloadData funGetKeysHook 為字串', items: [[`${P} downloadData: invalid funGetKeysHook, use default funGetKeysHook null`, V('(string)')]], detail: ['CANARY-DL-HOOK'] },
     dl_useHead: { desc: 'downloadData useHead 為字串', items: [[`${P} downloadData: invalid useHead, use default useHead false`, V('(string)')]], detail: ['CANARY-DL-USEHEAD'] },
     dl_useFormat: { desc: 'downloadData useFormat 為字串', items: [[`${P} downloadData: invalid useFormat, use default useFormat true`, V('(string)')]], detail: ['CANARY-DL-USEFORMAT'] },
+    dl_colFmt: { desc: 'downloadData kpColumnFormat 為字串', items: [[`${P} downloadData: invalid kpColumnFormat, use default kpColumnFormat {}`, V('(string)')]], detail: ['CANARY-DL-COLFMT'] },
+    dl_colFmtVal: { desc: 'downloadData kpColumnFormat 之值為陣列(欄位 key 亦不印)', items: [[`${P} downloadData: invalid kpColumnFormat[<key>], use default kpColumnFormat[<key>] null`, V('(array, length=1)')]], detail: ['CANARY-DL-COLFMT-VAL'] },
     dl_fileName: { desc: 'downloadData fileName 為數字', items: [[`${P} downloadData: invalid fileName, use default fileName 'data.xlsx'`, V('(number)')]], detail: ['987654321'] },
     dl_sheetName: { desc: 'downloadData sheetName 含 /', items: [[`${P} downloadData: invalid sheetName, use default sheetName 'data'`, V('(string)')]], detail: ['CANARY/SHEET'] },
     dd_opt: { desc: 'downloadDisplayData opt 為字串', items: [[`${P} downloadDisplayData: invalid opt, use default opt {}`, V('(string)')]], detail: ['CANARY-DD-OPT'] },
@@ -59,9 +62,13 @@ let CASES = {
 }
 let NAMES = Object.keys(CASES)
 
+//fpDist, 受測之元件: 由 before 自現行 src 打包(test/tools/srcDist.mjs), 不依賴 dist/ 已重建
+let tmp = useTmpDir('api-consoleNoValues')
+let fpDist = null
+
 //run, 開宿主頁(query 決定 opt.logDetail 與 opt.funLog)、執行案例、回傳 console 擷取與 funLog 收集
 async function run(name, query = '') {
-    let ctx = await openPage(pageUrl('consoleNoValues.html') + query)
+    let ctx = await openPage(pageUrl('consoleNoValues.html') + query, { fpDist })
     let cap = captureConsole(ctx.page)
     let r = await runHostCase(ctx, name, { expectDownloads: 0, noDownloadMs: 300, readFile: false })
     let items = await cap.items()
@@ -71,6 +78,15 @@ async function run(name, query = '') {
 
 describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', function() {
     let ctx = null
+
+    before(async function() {
+        this.timeout(BUILD_TIMEOUT)
+        fpDist = await buildSrcDist(tmp.dir)
+    })
+
+    after(function() {
+        tmp.clean()
+    })
 
     afterEach(async function() {
         if (ctx) {
@@ -169,7 +185,7 @@ describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', functi
 
     describe('opt 於輸出時才讀取(執行中變更即時生效)', function() {
         it('X1 掛載時未給 funLog:先印 console; 執行中給予 funLog 後改交 funLog; 移除後恢復 console; 執行中開 logDetail 後 console 改印細節', async function() {
-            ctx = await openPage(pageUrl('consoleNoValues.html'))
+            ctx = await openPage(pageUrl('consoleNoValues.html'), { fpDist })
             let cap = captureConsole(ctx.page)
             let reset = async () => {
                 cap.clear()
@@ -206,7 +222,7 @@ describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', functi
 
         //R28 規則 5: 取回之原生錯誤為每次下載各自之狀態, 不跨次殘留(防止狀態外提至模組層或實例層: 第二次未取回時沿用第一次之原因)
         it('X2 同一頁連續兩次寫檔失敗: 先寫檔器拒絕(errType TypeError)、再 fileName 含 NUL(errType string)、再寫檔器拒絕(TypeError); 每次恰一則, 取回之原因不跨次殘留', async function() {
-            ctx = await openPage(pageUrl('consoleNoValues.html'))
+            ctx = await openPage(pageUrl('consoleNoValues.html'), { fpDist })
             let cap = captureConsole(ctx.page)
             let L = `${P} downloadData: can not write excel file`
             let seq = [['write_fail', 'TypeError'], ['write_fileNul', 'string'], ['write_fail', 'TypeError']]

@@ -8,7 +8,7 @@
 
 - `npm test`(package.json 既有之 `mocha --parallel "test/*.test.mjs" --timeout 180000`,不改).單檔 `npx mocha test/<檔>.test.mjs --reporter spec --timeout 180000`,單格另加 `--grep "<代號>"`.
 - 測試對象為本地 `dist/w-aggrid-vue.umd.js`(宿主頁以 file:// 載入 `../../dist/` 與 `../../node_modules/vue/dist/vue.min.js`;範例頁之 CDN 改路由至本機):**改 src 後須先 `node toolg/gDistRollupComps.mjs`**.
-- **自 src 打包之測試檔**:e2e-pasteText 於 `before` 以 `test/tools/srcDist.mjs` 之 `buildSrcDist`(同發布之打包設定)自 `src/components` 打包至 `test/_tmp/e2e-pasteText/`,測完即刪,不受專案 `dist/` 是否已重建影響.環境變數 `E2E_DIST_DIR` 給一個含 `w-aggrid-vue.umd.js` 之資料夾時,全部經 `openPage` 開啟之頁改用該檔(e2e-pasteText 亦不再打包),供修前版、變異版與未重建 dist 時之驗證:`E2E_DIST_DIR=<資料夾> npx mocha test/<檔>.test.mjs --timeout 180000`.
+- **自 src 打包之測試檔**:e2e-pasteText、e2e-download-extended、api-consoleNoValues 於 `before` 以 `test/tools/srcDist.mjs` 之 `buildSrcDist`(同發布之打包設定)自 `src/components` 打包至各自之 `test/_tmp/<測試檔名>/`,測完即刪,不受專案 `dist/` 是否已重建影響.環境變數 `E2E_DIST_DIR` 給一個含 `w-aggrid-vue.umd.js` 之資料夾時,全部經 `openPage` 開啟之頁改用該檔(上列各檔亦不再打包),供修前版、變異版與未重建 dist 時之驗證:`E2E_DIST_DIR=<資料夾> npx mocha test/<檔>.test.mjs --timeout 180000`.
 - 新增之格須先在修正前之 dist 跑一次:「修」之格紅、「保留」之格綠,才證明測得到缺陷(2026-10-07 之 74 格紅、153 格綠即如此驗過;其後補之 PB1 以 HEAD 之 dist 驗紅).
 - **改動範圍 → e2e 檔**(主控共通守則 12:非最末輪只跑受影響者;改到共用基礎〔`test/tools`、樣式區、建置設定〕即擴大):
 
@@ -34,7 +34,7 @@
 |---|---|---|---|---|
 | unit-hucre-limits | unit | 43 | wsemi 之寫檔與讀檔路徑(node);拒絕原因經本地 funLog 取得(R16 升版時、R28 規則 5):逐拒絕條件斷言原因片段,另 1 格斷言四類分頁名條件之原因互異 | R15、R16;第 6 節 #10、#12 |
 | e2e-download-matrix | e2e | 27 | download-matrix.html | R02、R12–R15 |
-| e2e-download-extended | e2e | 91 | download-extended.html | R01、R02、R04、R12–R16 |
+| e2e-download-extended | e2e | 104 | download-extended.html.**自 src 打包後之檔為受測對象**(見 7.1) | R01、R02、R04、R12–R16、R31 |
 | e2e-upload-matrix | e2e | 62 | upload-matrix.html | R01、R02、R04、R17 |
 | e2e-kpCellFormat | e2e | 11 | kpCellFormat.html | R06、R07 |
 | e2e-display-objcell | e2e | 1(16 格) | objcell.html | R06 |
@@ -65,11 +65,11 @@
 | e2e-examples-state | e2e | 2 | 自 src 當場產製之 ex-state(`test/tools/exampleBuild.mjs`) | R18、R26 |
 | e2e-invisibleScrollbar | e2e | 15 | invisibleScrollbar.html(30 列、欄寬總和大於表格寬之表;含按鈕之欄 act、最右欄 actR;查詢字串造列數、寬高、固定欄、置底列) | R27;第 6 節 #26 |
 | unit-cellText | unit | 5 | `src/components/WAggridVue.vue` 之 `cvCellText`、`cvCellTextByParams`(取原始碼以 node 執行,不起瀏覽器,不需建置 dist) | R06 |
-| unit-diagSites | unit | 9 | `src/components/*`、`toolg/gDistRollupComps.mjs`、`dist/`(node 讀檔,不起瀏覽器):DS0 去註解掃描器之正向對照、DS1 元件碼 console 站點為 0、DS2 單一出口(getDiag 一處)、DS3 站點全集 25(12+3+6+4)與 vo 第一引數、DS4 label 固定詞彙(內插限 name、k、slotName)與 safe 形狀、DS5 範例不在 dist、DS6 JSDoc 載 logDetail 與 funLog、DS7 dist 含 R28 鍵名、DS8 相依固定詞彙函數之匯入全集與唯一呼叫點之形狀(本地 funLog、不給 logDetail、不轉交 opt.funLog;規則 5) | R28 |
-| api-consoleNoValues | api | 73 | consoleNoValues.html(宿主按鈕呼叫元件公開方法;查詢字串 `fl`、`ld`、`extra` 造 opt.funLog、opt.logDetail 與其他鍵;fitColumns、triggerFilterChange、finishFade、寫檔 reject 之 catch 以替換該實例 api 或 `URL.createObjectURL` 之方法造成,屬 setup 例外):D_ 26 站預設輸出恰為預期且不含 CANARY 值與堆疊、console 無 wsemi 自行輸出(含 `write_fileNul`:wsemi 於診斷出口前拒絕,errType 為 string)、D2_ 2 格(寫檔類之預設輸出不含原生錯誤之訊息原文,原文取自同案例 funLog 之細節)、F_ 25 站 funLog 接線(label、safe 同預設,附細節;console 無本套件與 wsemi 輸出)、L_ 6 站 logDetail、N_ 6 空函數關閉(含寫檔類二站)、T_ 6 funLog 拋錯或回傳 rejected Promise 之容錯(含 write_fail)、X1 執行中變更 opt 即時生效、X2 同一頁連續三次寫檔失敗(拒絕 → NUL → 拒絕)errType 依序 TypeError、string、TypeError(取回之原因不跨次殘留) | R28(規則 5);R01、R03 |
+| unit-diagSites | unit | 9 | `src/components/*`、`toolg/gDistRollupComps.mjs`、`dist/`(node 讀檔,不起瀏覽器):DS0 去註解掃描器之正向對照、DS1 元件碼 console 站點為 0、DS2 單一出口(getDiag 一處)、DS3 站點全集 27(14+3+6+4)與 vo 第一引數、DS4 label 固定詞彙(內插限 name、k、slotName)與 safe 形狀、DS5 範例不在 dist、DS6 JSDoc 載 logDetail 與 funLog、DS7 dist 含 R28 鍵名、DS8 相依固定詞彙函數之匯入全集與唯一呼叫點之形狀(本地 funLog、不給 logDetail、不轉交 opt.funLog;規則 5) | R28 |
+| api-consoleNoValues | api | 77 | consoleNoValues.html(**自 src 打包後之檔為受測對象**,見 7.1;宿主按鈕呼叫元件公開方法;查詢字串 `fl`、`ld`、`extra` 造 opt.funLog、opt.logDetail 與其他鍵;fitColumns、triggerFilterChange、finishFade、寫檔 reject 之 catch 以替換該實例 api 或 `URL.createObjectURL` 之方法造成,屬 setup 例外):D_ 28 站預設輸出恰為預期且不含 CANARY 值與堆疊、console 無 wsemi 自行輸出(含 `write_fileNul`:wsemi 於診斷出口前拒絕,errType 為 string)、D2_ 2 格(寫檔類之預設輸出不含原生錯誤之訊息原文,原文取自同案例 funLog 之細節)、F_ 27 站 funLog 接線(label、safe 同預設,附細節;console 無本套件與 wsemi 輸出)、L_ 6 站 logDetail、N_ 6 空函數關閉(含寫檔類二站)、T_ 6 funLog 拋錯或回傳 rejected Promise 之容錯(含 write_fail)、X1 執行中變更 opt 即時生效、X2 同一頁連續三次寫檔失敗(拒絕 → NUL → 拒絕)errType 依序 TypeError、string、TypeError(取回之原因不跨次殘留) | R28(規則 5);R01、R03 |
 | e2e-consoleNoValues | e2e | 4 | consoleNoValues.html(表 tp;真滑鼠單擊起點格加真鍵盤 Ctrl+V 之貼上,其中一欄之 editable 函數拋含 CANARY 之錯誤):CNV-001 預設只印固定詞彙加 `{ colKey, errType }`、CNV-002 funLog、CNV-003 空函數、CNV-004 logDetail | R28;R22 |
 
-晚於 2.1.102 之版本另增 unit-cellText 5 格,晚於 2.1.103 之版本另增 unit-parsePasteText 53 格與 e2e-pasteText 10 格,皆不含於下列合計.
+晚於 2.1.102 之版本另增 unit-cellText 5 格,晚於 2.1.103 之版本另增 unit-parsePasteText 53 格與 e2e-pasteText 10 格,晚於 2.1.105 之版本 e2e-download-extended 另增 CF_* 10 格(R31)與 K_infElem、K_infElemDisp、K_numElem 3 格(R15)、api-consoleNoValues 另增 dl_colFmt、dl_colFmtVal 之 D_、F_ 共 4 格(R28),皆不含於下列合計.
 
 合計 690 格(2026-12-15 ag157b 新增 e2e-rowDragData 26、unit-rowDragMerge 11、e2e-pinnedRows PN22–PN24 共 3 格,共 40 格;全套 `npm test --lock` 實測 690 passing、0 failing、0 pending;前:650 格〔2026-12-15 ag157 新增 e2e-rowDragFilter 10、e2e-pinnedRows 21〕,再前:619 格(2026-11-26 oag492k 新增 api-consoleNoValues 10〔write_fileNul 之 D/F/L/N 4、N_write_fail 1、T_write_fail 2、D2_ 2、X2 1〕、unit-hucre-limits 1、unit-diagSites 1 共 12 格,既有格之斷言加強〔wsemiOut、堆疊、原因〕但格數不變,全套實測見 state.md;前:607 格(2026-11-24 tag1 新增 unit-diagSites 8、api-consoleNoValues 63、e2e-consoleNoValues 4 共 75 格,既有 532 格之 console 期望字串依 R28 改寫但格數不變,全套 `npm test --lock` 實測 607 passing、0 failing,見 state.md;前:532 格(2026-11-02 ag284 新增 e2e-invisibleScrollbar 15 格,全套 `npm test --lock` 實測 532 passing、0 failing,既有 517 格皆未改動且全綠,見 state.md;前:517 格(2026-11-02 ag268 新增 unit-appExamples EXT1、EXT2 共 2 格,全套實測見 state.md);再前:515 格(2026-11-01 agg31 新增 e2e-fadeState 17、e2e-examples-state 2、unit-appExamples AX6 1 格,全套實測見 state.md);再前:495 格(2026-10-28 agv-run03 全套實測 444 passing;2026-10-30 agv-run01 新增 unit-getLangText 3、api-localeText 7、e2e-overlay 31,合計 41 格,全套實測 485 passing;同日 agv-run02 新增 unit-appExamples 6、e2e-examples-overlay 4,合計 10 格,全套實測 495 passing,見 state.md))))).格之代號為 `it()` 標題開頭(以代號 Grep 即得輸入與應然);同一代號只出現在一個檔.
 

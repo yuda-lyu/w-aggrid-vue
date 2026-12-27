@@ -6,6 +6,7 @@ import vm from 'vm'
 import assert from 'assert'
 import { fileURLToPath, pathToFileURL } from 'url'
 import getDataFromExcelFileU8Arr from 'wsemi/src/getDataFromExcelFileU8Arr.mjs'
+import { getFormats } from './readXlsxParts.mjs'
 import getExcelWorkbookFromData from 'wsemi/src/getExcelWorkbookFromData.mjs'
 import getExcelU8ArrFromWorkbook from 'wsemi/src/getExcelU8ArrFromWorkbook.mjs'
 import { launchBrowser, openCasePage, waitUntilExist, waitGridIdle, pollUntil } from './e2eLib.mjs'
@@ -174,7 +175,7 @@ export async function openPage(url, opt = {}) {
 }
 
 
-//readDownload, 存下載檔於中介檔目錄並以 wsemi 讀回, 讀完即刪
+//readDownload, 存下載檔於中介檔目錄並以 wsemi 讀回, 讀完即刪; fmts 為各欄與儲存格之 Excel 格式代碼(直接讀 OOXML 原文)
 export async function readDownload(dl, dir, fmt = 'array') {
     let fileName = dl.suggestedFilename()
     let fp = path.join(dir, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.xlsx`)
@@ -183,7 +184,7 @@ export async function readDownload(dl, dir, fmt = 'array') {
     fs.unlinkSync(fp)
     let d = await getDataFromExcelFileU8Arr(u8a, { fmt })
     let s = Array.isArray(d) ? d[0] : null
-    return { fileName, sheet: s ? s.sheetname : null, data: s ? s.data : d }
+    return { fileName, sheet: s ? s.sheetname : null, data: s ? s.data : d, fmts: getFormats(u8a) }
 }
 
 
@@ -274,6 +275,30 @@ export function assertLogs(logs, exp) {
 }
 
 
+//colName, 欄序(由 0 起)轉 Excel 欄名: 0 為 A, 26 為 AA
+function colName(j) {
+    let s = ''
+    for (let n = j + 1; n > 0; n = Math.floor((n - 1) / 26)) {
+        s = String.fromCharCode(65 + (n - 1) % 26) + s
+    }
+    return s
+}
+
+
+//assertFormats, 下載檔各欄之 Excel 格式: fmts 依欄序, '' 為通用格式; 整欄(供其後輸入)與該欄之各儲存格皆須相同; 檔內缺少之儲存格亦判為不符
+export function assertFormats(file, fmts) {
+    assert.strictEqual(fmts.length, file.data[0].length, '應然之欄數須與下載檔相同')
+    let { cols, cells } = file.fmts
+    assert.deepStrictEqual(fmts.map((v, j) => cols[j] || ''), fmts, '整欄之格式')
+    for (let i = 0; i < file.data.length; i++) {
+        assert.deepStrictEqual(fmts.map((v, j) => {
+            let c = cells[`${colName(j)}${i + 1}`]
+            return c ? c.fmt : '(檔內沒有此儲存格)'
+        }), fmts, `第 ${i + 1} 列儲存格之格式`)
+    }
+}
+
+
 //assertDownloadCase, 下載案例之判定: throw 者須同步拋錯、訊息相符且不產檔; noFile 者(寫檔才失敗)須照常回傳二維陣列而不產檔; 其餘須產檔、內容相符且回傳值與檔案相同
 export function assertDownloadCase(r, exp) {
     let { out, file } = r
@@ -301,6 +326,9 @@ export function assertDownloadCase(r, exp) {
         }
         if (exp.fileName !== undefined) {
             assert.strictEqual(file.fileName, exp.fileName, '檔名')
+        }
+        if (exp.fmts !== undefined) {
+            assertFormats(file, exp.fmts)
         }
     }
     if (exp.post) {

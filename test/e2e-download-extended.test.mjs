@@ -1,9 +1,11 @@
-//下載補測 91 格(規則帳本 R01、R02、R04、R12–R16)
+//下載補測 104 格(規則帳本 R01、R02、R04、R12–R16、R31)
 //使用者路徑: ①開宿主頁(十七張表格) ②部分案例先以 grid API 建立前置狀態(移欄、排序、表頭過濾; setup 例外, 模擬使用者先前之操作)
 //③點宿主頁之按鈕, 其處理函數以該案例之選項呼叫元件方法 ④無輸入 ⑤讀回下載檔比對內容、核對拋錯訊息、console 提示與呼叫後狀態 ⑥副作用: 下載檔(存於 test/_tmp 讀回即刪)
 import assert from 'assert'
+import path from 'path'
 import { openPage, pageUrl, runHostCase, assertDownloadCase, headerOrder, columnTexts, useTmpDir } from './tools/e2e-setup.mjs'
 import { waitGridIdle } from './tools/e2eLib.mjs'
+import { buildSrcDist, BUILD_TIMEOUT } from './tools/srcDist.mjs'
 
 let tmp = useTmpDir('e2e-download-extended')
 
@@ -32,6 +34,7 @@ let CK = [['MAKE(改)', 'model'], ['Toyota', 'Celica'], ['Ford', 'Mondeo']]
 //前置狀態(setup 例外: 以 grid API 建立使用者先前操作之結果), 於點擊前執行
 let pre = {
     P_moved_disp: (page) => page.evaluate(() => window.__vm.$refs.t8.getApi().moveColumns(['price'], 0)),
+    CF_disp_moved: (page) => page.evaluate(() => window.__vm.$refs.t8.getApi().moveColumns(['price'], 0)),
     Q_sort_disp: (page) => page.evaluate(() => {
         let api = window.__vm.$refs.t8.getApi()
         api.moveColumns(['price'], 3)
@@ -141,6 +144,9 @@ let cases = [
     ['K_permute_disp', 'disp 之 keys 掛鉤反轉加 useHead:表頭與數據對齊(R14)', { file: [['價格', '型號', '製造商', '主鍵'], ['35000', 'Celica', 'Toyota', 'r1'], ['32000', 'Mondeo', 'Ford', 'r2']] }],
     ['K_permute_raw', 'raw 同上(R14)', { file: [['價格', '型號', '製造商', '主鍵'], ['35000', 'Celica', 'Toyota', 'r1'], ['32000', 'Mondeo', 'Ford', 'r2']] }],
     ['K_badElem', 'keys 掛鉤回含 null 之陣列:拋錯(R15)', { throw: /funGetKeysHook must return an array of non-empty strings/ }],
+    ['K_infElem', 'keys 掛鉤回含 Infinity 之陣列:拋錯, 不產出欄位錯位之檔(R15)', { throw: /downloadData: funGetKeysHook must return an array of non-empty strings/ }],
+    ['K_infElemDisp', 'disp 之 keys 掛鉤回含 -Infinity 之陣列:拋錯(R15)', { throw: /downloadDisplayData: funGetKeysHook must return an array of non-empty strings/ }],
+    ['K_numElem', 'keys 掛鉤回含有限數值之陣列:該欄照輸出, 其後各欄不錯位(R15)', { file: [['id', '5', 'price'], ['r1', '', '35000'], ['r2', '', '32000']] }],
     ['K_emptyStr', 'keys 掛鉤回 [\'\']:拋錯(R04、R15)', { throw: /funGetKeysHook must return an array of non-empty strings/ }],
     ['K_rejected', 'keys 掛鉤回 rejected Promise:同步拋錯且無未處理之 rejection(R15)', { throw: /funGetKeysHook must return synchronously/, noUncaught: true }],
     ['L_rejected', 'ltdt 掛鉤同上(R15)', { throw: /funGetLtdtHook must return synchronously/, noUncaught: true }],
@@ -163,16 +169,29 @@ let cases = [
     ['W_wtable_singleCol', '仿 w-table-vue 移除單欄表格之唯一欄:拋 no downloadable keys(R15)', { throw: /downloadData: no downloadable keys/ }],
     ['W_wtable_emptyHead', '仿 w-table-vue 下載表頭範本:只輸出中文表頭(R15)', { file: [H4c] }],
     ['Fn_noExt', 'fileName 無副檔名:補 .xlsx 且不提示(R01)', { file: F4, fileName: 'report.xlsx', nolog: /invalid fileName/ }],
+    ['CF_none', '未給 kpColumnFormat:各欄為通用格式且無提示(R31)', { file: F4, fmts: ['', '', '', ''], nolog: /kpColumnFormat/ }],
+    ['CF_raw', 'raw 依 key 指定格式:套用於整欄與已寫出之儲存格,值不變(R31)', { file: F4, fmts: ['@', '', '@', '0.00'], nolog: /kpColumnFormat/ }],
+    ['CF_disp_moved', 'disp 於使用者移欄後:格式隨欄位,不依 opt.keys 之位置(R13、R31)', { file: [['price', 'id', 'make', 'model'], ['35000', 'r1', 'Toyota', 'Celica'], ['32000', 'r2', 'Ford', 'Mondeo']], fmts: ['0.00', '@', '', ''] }],
+    ['CF_keysHook', 'keys 掛鉤增刪調換欄:格式依處理後之欄序;與內建成員同名而未指定之欄不誤取(R31)', { file: [['price', 'model', 'foo', 'constructor'], ['35000', 'Celica', '', 'c-Celica'], ['32000', 'Mondeo', '', 'c-Mondeo']], fmts: ['', '@', '@', ''], nolog: /kpColumnFormat/ }],
+    ['CF_headOnly', '無數據列加 useHead:只有表頭 1 列而各欄已帶格式,供填寫(R15、R31)', { file: [H4c], fmts: ['@', '@', '@', ''] }],
+    ['CF_hookMutate', 'ltdt 掛鉤改寫呼叫端之格式物件:依執行掛鉤前者輸出,本套件不改動該物件(R31)', { file: F4, fmts: ['@', '', '', ''], post: /KCF=\{"id":"0\.00"\}/ }],
+    ['CF_objStr', 'kpColumnFormat 給字串:用預設 {} 並提示(R01、R28:只印形狀)', { file: F4, fmts: ['', '', '', ''], log: /invalid kpColumnFormat, use default kpColumnFormat \{\} \{valueShape: \(string\)\}/, nolog: /secret/ }],
+    ['CF_objNull', 'kpColumnFormat 給 null:視為未給予且不提示(R01)', { file: F4, fmts: ['', '', '', ''], nolog: /kpColumnFormat/ }],
+    ['CF_valBad', '某欄之值非字串:該欄為通用格式並提示,空字串同未指定,其餘欄照用(R01、R31)', { file: F4, fmts: ['', '', '@', ''], log: /invalid kpColumnFormat\[<key>\], use default kpColumnFormat\[<key>\] null \{valueShape: \(number\)\}/, nolog: /secret/ }],
+    ['CF_unusedBad', '不下載之欄其值無效、下載之欄其值為空字串:同未指定而不提示(R31)', { file: F4, fmts: ['@', '', '', ''], nolog: /kpColumnFormat/ }],
     ['G_getDisplayData_pinned', 'getDisplayData 於有固定欄:鍵序依畫面(R13)', { custom: true }],
     ['G_getDisplayData_plain', 'getDisplayData 一般表格:鍵序依 opt.keys(R13)', { custom: true }],
     ['G_keys_pinned', 'getDisplayDataKeys 於有固定欄:畫面欄序(R13)', { custom: true }],
 ]
 
-describe('e2e-download-extended:下載補測 91 格', function() {
+describe('e2e-download-extended:下載補測 104 格', function() {
     let ctx = null
+    let fpDist = null //受測之元件自現行 src 打包(test/tools/srcDist.mjs), 不依賴 dist/ 已重建
 
-    before(function() {
+    before(async function() {
+        this.timeout(BUILD_TIMEOUT)
         tmp.make()
+        fpDist = await buildSrcDist(path.join(tmp.dir, 'dist'))
     })
 
     after(function() {
@@ -180,7 +199,7 @@ describe('e2e-download-extended:下載補測 91 格', function() {
     })
 
     beforeEach(async function() {
-        ctx = await openPage(pageUrl('download-extended.html'), { minCells: 20, downloadsPath: tmp.dir })
+        ctx = await openPage(pageUrl('download-extended.html'), { minCells: 20, downloadsPath: tmp.dir, fpDist })
     })
 
     afterEach(async function() {

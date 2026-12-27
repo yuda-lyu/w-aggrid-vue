@@ -1,6 +1,6 @@
 {
   "name": "w-aggrid-vue",
-  "version": "2.1.105",
+  "version": "2.1.106",
   "description": "以ag-grid呈現排序、過濾與編輯表格之Vue2元件",
   "main": "dist/w-aggrid-vue.umd.js",
   "dependencies": {

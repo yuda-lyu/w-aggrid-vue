@@ -106,6 +106,7 @@
             return vm.$refs.x
         }
         //各案例: [目標(ref 名或函數), 方法, 選項, post(r, comp) 於呼叫後同步執行並回傳附註, 呼叫次數(預設 1)]
+        window.KCF = { id: '@' } //CF_hookMutate: 呼叫端持有之格式物件
         window.__cases = {
             V_types_raw: ['t6', 'downloadData', {}],
             V_types_disp: ['t6', 'downloadDisplayData', {}],
@@ -173,6 +174,9 @@
             K_permute_disp: ['t1', 'downloadDisplayData', { funGetKeysHook: function(ks) { return ks.slice().reverse() }, useHead: true }],
             K_permute_raw: ['t1', 'downloadData', { funGetKeysHook: function(ks) { return ks.slice().reverse() }, useHead: true }],
             K_badElem: ['t1', 'downloadData', { funGetKeysHook: function() { return [null, 'make'] } }],
+            K_infElem: ['t1', 'downloadData', { funGetKeysHook: function() { return ['id', Infinity, 'price'] } }],
+            K_infElemDisp: ['t1', 'downloadDisplayData', { funGetKeysHook: function() { return ['id', -Infinity, 'price'] } }],
+            K_numElem: ['t1', 'downloadData', { funGetKeysHook: function() { return ['id', 5, 'price'] } }],
             K_emptyStr: ['t1', 'downloadData', { funGetKeysHook: function() { return [''] } }],
             K_rejected: ['t1', 'downloadData', { funGetKeysHook: function() { return Promise.reject(new Error('keys async denied')) } }],
             L_rejected: ['t1', 'downloadData', { funGetLtdtHook: function() { return Promise.reject(new Error('ltdt async denied')) } }],
@@ -195,6 +199,16 @@
             W_wtable_singleCol: ['t16', 'downloadData', { funGetKeysHook: wtKeysHook, funGetLtdtHook: null, funGetMatHook: null }],
             W_wtable_emptyHead: ['t16e', 'downloadData', { funGetKeysHook: function(ks) { return ks }, funGetLtdtHook: null, funGetMatHook: null, useHead: true }],
             Fn_noExt: ['t1', 'downloadData', { fileName: 'report' }],
+            CF_none: ['t1', 'downloadData', {}],
+            CF_raw: ['t1', 'downloadData', { kpColumnFormat: { id: '@', model: '@', price: '0.00' } }],
+            CF_disp_moved: ['t8', 'downloadDisplayData', { kpColumnFormat: { id: '@', price: '0.00' } }],
+            CF_keysHook: ['t1', 'downloadData', { funGetKeysHook: function() { return ['price', 'model', 'foo', 'constructor'] }, funGetLtdtHook: function(ltdt) { return ltdt.map(function(r) { return Object.assign({}, r, { constructor: 'c-' + r.model }) }) }, kpColumnFormat: { id: '@', model: '@', foo: '@' } }],
+            CF_headOnly: ['t16e', 'downloadData', { useHead: true, kpColumnFormat: { id: '@', make: '@', model: '@' } }],
+            CF_hookMutate: ['t1', 'downloadData', { funGetLtdtHook: function(ltdt) { window.KCF.id = '0.00'; return ltdt }, kpColumnFormat: window.KCF }, function() { return 'post: KCF=' + JSON.stringify(window.KCF) }],
+            CF_objStr: ['t1', 'downloadData', { kpColumnFormat: 'secret@' }],
+            CF_objNull: ['t1', 'downloadData', { kpColumnFormat: null }],
+            CF_valBad: ['t1', 'downloadData', { kpColumnFormat: { id: 5, make: '', model: '@', price: ['secret'] } }],
+            CF_unusedBad: ['t1', 'downloadData', { kpColumnFormat: { id: '@', make: '', other: 5 } }],
             G_getDisplayData_pinned: ['t7', 'getDisplayData', undefined],
             G_getDisplayData_plain: ['t1', 'getDisplayData', undefined],
             G_keys_pinned: ['t7', 'getDisplayDataKeys', undefined],

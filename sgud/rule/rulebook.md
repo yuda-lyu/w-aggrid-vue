@@ -44,6 +44,7 @@
 | R28 | 診斷輸出(console)一律經單一出口 `diagOf`(wsemi getDiag):預設只印固定詞彙、鍵名、值之形狀與錯誤摘要,不印資料值、錯誤訊息原文與堆疊;`opt.logDetail`、`opt.funLog` 供使用端還原細節或關閉 | 無(範例碼 `src/App*.vue` 之 console 屬宿主端示範,不在 dist,刻意不套) |
 | R29 | 置頂/置底列(`genRowsPinnTop`、`genRowsPinnBottom`)於表內全部數據之內容或列序、或產生函數本身改變時,一律由單一函數 `syncRowsPinn` 依當下 `vo.rows` 重算,各至多一次;產生函數改為 null 時清除 | 無(就地改列內欄位值而無通知者無從偵測,已知不修,PN6) |
 | R30 | 貼上文字只經 `src/js/parsePasteText.mjs` 解析:空白儲存格、空白列與頭尾空白保留,引號包住者為一格;各列依自己之欄數寫入 | 無 |
+| R31 | 下載之各欄 Excel 格式以欄位 key 指定(`opt.kpColumnFormat`),依最終之 useKeys 排列後交 wsemi `columnFormats` | 無 |
 
 ## 分冊索引
 
@@ -56,7 +57,7 @@
 | `rulebook_display.md` | 儲存格文字、表頭與焦點框、過濾狀態、localeText、空表覆蓋層 | R06～R11、R20、R24、R25 |
 | `rulebook_layout.md` | 標頭與資料區之捲動位置、根節點 `state`、橫向捲軸占位 | R21、R26、R27 |
 | `rulebook_rows.md` | 寫入路徑之可編輯判斷、寫回 opt.rows 保留全部欄位、置頂／置底列重算、貼上文字之解析 | R22、R23、R29、R30 |
-| `rulebook_io.md` | 下載、上傳、範例即對外文件 | R12～R18 |
+| `rulebook_io.md` | 下載、上傳、範例即對外文件 | R12～R18、R31 |
 | `rulebook_test.md` | 執行、測試檔、缺口、e2e 落地映射 | §7.1 執行、§7.2 測試檔、§7.3 舊 tmp 驗收腳本之遷移、§7.4 未測、靜態審查與已知缺口、§7.5 e2e 落地映射 |
 | `rulebook_breaking.md` | 已知限制、破壞性與可見行為變更紀錄 | §6 已知限制、§8 破壞性與可見行為變更紀錄 |
 
@@ -71,7 +72,7 @@
 - **單一擁有者**:F 模組層 `isGiven`、`logUseDefault`(輸出經 R28 之 `diagOf`).
 - **盤點**:
   - 帶 opt 之公開方法:`git grep -nE '^ {8}[A-Za-z]+: (async )?function\(.*opt' -- src/components/WAggridVue.vue`(4 筆:showKeys、downloadDisplayData、downloadData、uploadData)
-  - 提示站點:`git grep -n 'logUseDefault(' -- src/components/WAggridVue.vue`(13 筆:定義 1、downloadCore 6、showKeys 2、uploadData 4;元件 prop 另有 `logUseDefaultOpt(` 3 筆,R28 之 `unit-diagSites` DS3 鎖定)
+  - 提示站點:`git grep -n 'logUseDefault(' -- src/components/WAggridVue.vue`(15 筆:定義 1、downloadCore 8、showKeys 2、uploadData 4;元件 prop 另有 `logUseDefaultOpt(` 3 筆,R28 之 `unit-diagSites` DS3 鎖定)
 - **站點**:
 
 | 方法 | 鍵 | 有效判準 | 預設 | 狀態 |
@@ -80,6 +81,8 @@
 | 〃 | funGetKeysHook、funGetLtdtHook、funGetMatHook | isfun | 不呼叫 | 已套 |
 | 〃 | useHead | isbol | false | 已套 |
 | 〃 | useFormat | isbol | true | 已套 |
+| 〃 | kpColumnFormat | isobj | {} | 已套 |
+| 〃 | kpColumnFormat 各鍵之值(只檢查下載之欄) | isestr(空字串同未給,不提示);無效者該欄為通用格式,整次下載提示 1 次 | 通用格式 | 已套 |
 | 〃 | fileName | isestr;無 '.' 時補 '.xlsx'(補副檔名不提示) | 'data.xlsx' | 已套 |
 | 〃 | sheetName | 見 R16 | 'data' | 已套 |
 | uploadData | opt | isobj | {} | 已套 |
@@ -141,7 +144,7 @@
 ### R03 訊息前綴
 
 - **規則**:套件產生之錯誤訊息與 console 提示以 `[w-aggrid-vue] <方法名>: ` 開頭;元件 prop opt 之訊息(prop 無方法名)為 `[w-aggrid-vue] opt ...` 或 `[w-aggrid-vue] opt.<鍵> ...`(已移除鍵之警告、opt 與其 keys、rows 無效),使呼叫端只記錄錯誤內容時仍可辨識來源.內部方法(changeOpt)之名稱不出現在 prop 之訊息中.
-- **盤點**:錯誤見 R02;console:**2026-11-24 起元件碼不再直接呼叫 console**(R28):`git grep -nE '\bconsole\b' -- src/components` 去註解後為 0 筆(`unit-diagSites` DS1 鎖定);輸出站點改以其出口函數盤點:`git grep -nE '\b(logUseDefault|logUseDefaultOpt|logErr|logFixed)\(vo,' -- src/components/WAggridVue.vue`(29 筆:25 個呼叫點加 4 個函式定義,DS3 鎖定呼叫點數).下表之行號為 2026-10-07 之值已不適用,以函式名定位;訊息前綴與文字 2026-11-24 起依 R28(預設輸出為固定詞彙加安全摘要物件,見 R28 站點表)
+- **盤點**:錯誤見 R02;console:**2026-11-24 起元件碼不再直接呼叫 console**(R28):`git grep -nE '\bconsole\b' -- src/components` 去註解後為 0 筆(`unit-diagSites` DS1 鎖定);輸出站點改以其出口函數盤點:`git grep -nE '\b(logUseDefault|logUseDefaultOpt|logErr|logFixed)\(vo,' -- src/components/WAggridVue.vue`(31 筆:27 個呼叫點加 4 個函式定義,DS3 鎖定呼叫點數).下表之行號為 2026-10-07 之值已不適用,以函式名定位;訊息前綴與文字 2026-11-24 起依 R28(預設輸出為固定詞彙加安全摘要物件,見 R28 站點表)
 - **站點**(console):
 
 | 位置 | 狀態 |

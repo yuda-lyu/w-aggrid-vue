@@ -90,6 +90,7 @@ export default {
                     return mat
                 },
                 useHead: true, //default: false
+                kpColumnFormat: { 'model': '@' }, //default: {}, Excel number format of each column by key, '@' is text
                 fileName: null, //default: 'data.xlsx'
                 sheetName: null, //default: data
             })

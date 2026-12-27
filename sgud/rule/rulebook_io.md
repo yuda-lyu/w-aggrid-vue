@@ -10,7 +10,7 @@
 - **單一擁有者**:downloadCore(223).
 - **盤點**:`git grep -nE 'downloadCore\(|downloadExcelFileFromData\(' -- src/components/WAggridVue.vue`(4 筆:定義 223、寫檔 409、呼叫 2807 與 2832)
 - **站點**:兩個方法皆已套.
-- **測試**:`test/e2e-download-matrix.test.mjs`(27 格)、`test/e2e-download-extended.test.mjs`(91 格)、`test/e2e-examples-download.test.mjs` 之 EXD1–EXD3.
+- **測試**:`test/e2e-download-matrix.test.mjs`(27 格)、`test/e2e-download-extended.test.mjs`(104 格)、`test/e2e-examples-download.test.mjs` 之 EXD1–EXD3.
 - **來源**:2026-10-06 下載複審 Q7、R15、R19、R20.
 
 ### R13 下載與顯示數據之欄位與列來源
@@ -52,7 +52,7 @@
 ### R15 三個下載掛鉤之回傳契約;最終二維陣列之 Excel 上限
 
 - **規則**:皆須同步回傳.回傳 Promise 時先 `.catch(() => {})` 接手其 rejection(避免未處理之 rejection),再拋 `<掛鉤名> must return synchronously, Promise is not supported`.
-  - funGetKeysHook:陣列,元素為非空字串或數字;通過後另存快照.結果為空陣列時拋 `no downloadable keys`,不還原為全部欄位.
+  - funGetKeysHook:陣列,元素為非空字串或有限之數字;通過後另存快照.非有限之數字(Infinity)拒絕:wsemi `ltdtkeys2mat` 於各列略去該欄而表頭不略,其後各欄錯位.結果為空陣列時拋 `no downloadable keys`,不還原為全部欄位.
   - funGetLtdtHook:陣列,各列為非空物件(iseobj),錯誤訊息指出列索引;回傳 [] 合法(只輸出表頭).
   - funGetMatHook:二維陣列(外層為陣列且每列為陣列),至少一列非空.其儲存格值原樣交給寫檔器,套件不偵測、不轉換(同 R07 對呼叫端函數回傳值之裁示);寫檔器之轉換與失敗見第 6 節 #1、#10.
   - 無數據列時只輸出表頭 1 列,不得改(w-table-vue 以此提供表頭範本下載).
@@ -60,8 +60,23 @@
 - **單一擁有者**:downloadCore 內 `checkSync` 與各掛鉤之檢查段、上限檢查段.
 - **盤點**:`git grep -nE 'checkSync\(|throw newError' -- src/components/WAggridVue.vue`(13 筆:checkSync 呼叫 3、throw 10)
 - **站點**:三個掛鉤與上限檢查皆已套.
-- **測試**:D2、D2b、D3、D4、D5、D6、X1、X2、L_emptyObj、L_emptyIntent、L_noRowsHookPass、M_empty、M_promise、K_asyncKeys、K_badElem、K_emptyStr、K_rejected、L_rejected、M_rejected、L_mixedRows、L_singleEmpty、M_1d、M_ltdt、M_nullRow、M_emptyRows、M_oneBlankRow、W_wtable_singleCol;上限 C_keys16384、C_mat16384、C_rows1048576(上限照常產檔)、C_keys16385、C_keys16385_disp、C_mat16385、C_matRow1Wide、C_rows1048577、C_rows1048577_disp(拋錯)、C_keysWideMatTrim(不得誤擋);儲存格值 M_cellObject、M_cellStyleBad.
+- **測試**:D2、D2b、D3、D4、D5、D6、X1、X2、L_emptyObj、L_emptyIntent、L_noRowsHookPass、M_empty、M_promise、K_asyncKeys、K_badElem、K_infElem、K_infElemDisp、K_numElem、K_emptyStr、K_rejected、L_rejected、M_rejected、L_mixedRows、L_singleEmpty、M_1d、M_ltdt、M_nullRow、M_emptyRows、M_oneBlankRow、W_wtable_singleCol;上限 C_keys16384、C_mat16384、C_rows1048576(上限照常產檔)、C_keys16385、C_keys16385_disp、C_mat16385、C_matRow1Wide、C_rows1048577、C_rows1048577_disp(拋錯)、C_keysWideMatTrim(不得誤擋);儲存格值 M_cellObject、M_cellStyleBad.
 - **來源**:2026-10-06 下載複審 Q1、Q2、Q5、Q6、Q8、R4、R5、R6、R13;2026-10-07 三方複審(上限以最終二維陣列判定、列數上限可於瀏覽器觸發).
+
+### R31 下載之各欄 Excel 格式以欄位 key 指定
+
+- **規則**:`opt.kpColumnFormat`(欄位 key ⇒ Excel 格式代碼)於 funGetKeysHook 之後、其餘掛鉤之前,依 useKeys 排成陣列,交 wsemi `downloadExcelFileFromData` 之 `columnFormats`;格式之套用(整欄,含表頭與尚無資料之儲存格)只在 wsemi.
+  - 以 key 而非欄序指定:下載之欄可由 funGetKeysHook 增刪調換,downloadDisplayData 另依畫面欄序,呼叫端無從得知位置.
+  - 只取自有之鍵(`hasOwnProperty`):欄位 key 與內建成員同名(如 `constructor`)而未指定時,`haskey` 會誤取.
+  - funGetMatHook 增刪或調換欄時不隨之調整(其輸出為任意二維陣列,無從對應欄位 key),由呼叫端自行負責.
+  - 不改變寫出之值,亦不檢查格式代碼是否為 Excel 可接受者(同 wsemi).
+  - `opt.kpColumnFormat` 本身同其他選項於呼叫時取定一次,其內各欄之值則於 funGetKeysHook 之後讀取:掛鉤就地改寫該物件者生效,於掛鉤內換成另一個物件者不生效.物件之存取器拋錯者照拋(同其他選項).
+  - funGetMatHook 給予帶 `style` 鍵之儲存格者,該格以其 style 為準(寫檔器以單格樣式取代整欄樣式).
+- **why**:無數據列時之下載供使用端填寫後上傳(R15).未指定格式之欄,使用者於 Excel 輸入 `1-3`、`0780809014`、`1.10` 會被轉為日期或數值,上傳後即非原文字;文字欄給 `'@'` 即維持原樣.
+- **單一擁有者**:downloadCore 之 `columnFormats`.
+- **盤點**:`git grep -n 'columnFormats' -- src/components/WAggridVue.vue`(5 筆,皆在 downloadCore)
+- **站點**:downloadData、downloadDisplayData 皆經 downloadCore,已套.
+- **測試**:CF_none、CF_raw、CF_disp_moved、CF_keysHook、CF_headOnly、CF_hookMutate、CF_objStr、CF_objNull、CF_valBad、CF_unusedBad(`e2e-download-extended`;格式以 `test/tools/readXlsxParts.mjs` 直接讀 OOXML 原文).
 
 ### R16 分頁名規則照抄 hucre
 
