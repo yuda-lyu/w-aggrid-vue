@@ -38,6 +38,7 @@
 | e2e-upload-matrix | e2e | 62 | upload-matrix.html | R01、R02、R04、R17 |
 | e2e-kpCellFormat | e2e | 11 | kpCellFormat.html | R06、R07 |
 | e2e-display-objcell | e2e | 1(16 格) | objcell.html | R06 |
+| e2e-display-text | e2e | 4 | displayText.html | R06 |
 | e2e-display-slots | e2e | 8 | slots.html | R06、R08、R10 |
 | e2e-focus | e2e | 4 | focus.html | R09 |
 | e2e-headerscroll | e2e | 31 | headerscroll.html | R21 |

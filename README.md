@@ -87,6 +87,10 @@ export default {
 
 ## Breaking changes
 
+版本晚於 2.1.107:
+
+- **儲存格一律顯示為文字,不解析為 HTML**:沒有使用 `cell-render` slot 之欄,資料值與 `opt.kpCellFormat` 之回傳值一律照原文顯示(`<b>a</b>` 顯示為這 8 個字元),與只使用 `cell-tooltip` slot 時相同.要顯示元素、樣式或連結者改用 `cell-render` slot.
+
 版本晚於 2.1.105:
 
 - **下載之 `opt.funGetKeysHook` 回傳含 `Infinity` 或 `-Infinity` 之陣列時同步拋錯**(`funGetKeysHook must return an array of non-empty strings`):原本照常產檔,但該欄之後各欄之資料左移一欄,與表頭不符.請自陣列移除該元素.

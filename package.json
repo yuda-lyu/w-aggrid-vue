@@ -1,6 +1,6 @@
 {
   "name": "w-aggrid-vue",
-  "version": "2.1.107",
+  "version": "2.1.108",
   "description": "以ag-grid呈現排序、過濾與編輯表格之Vue2元件",
   "main": "dist/w-aggrid-vue.umd.js",
   "dependencies": {
@@ -23,9 +23,9 @@
     "eslint-plugin-promise": "^6.1.1",
     "eslint-plugin-vue": "^9.10.0",
     "vue": "^2.7.16",
-    "w-jsonview-tree": "^1.0.59",
-    "w-package-tools": "^1.1.45",
-    "w-package-tools-e2e": "^1.0.103"
+    "w-jsonview-tree": "^1.0.61",
+    "w-package-tools": "^1.1.46",
+    "w-package-tools-e2e": "^1.0.105"
   },
   "scripts": {
     "serve": "vue-cli-service serve",

@@ -4,13 +4,13 @@
 
 ### R06 儲存格文字只經 cvCellText;valueFormatted 以 bCellFormat 門控
 
-- **規則**:預設 cellRenderer 與 CellSlotRenderer 之 fallback 一律經 `cvCellTextByParams` → `cvCellText`:null、undefined 為 '',字串與數值(含 ±Infinity)為 cstr,NaN(以 wsemi `isnan` 判)為 'NaN'(`JSON.stringify` 會得 'null',與空值及字串 'null' 無從分辨),其餘(物件、陣列、布林等)為 `JSON.stringify`,無法轉為 JSON 字串者(循環參照而拋錯;函數、Symbol、toJSON 回 undefined 者得 undefined)為 '';**回傳值恆為字串**.與 w-geo-vue 之 `src/js/getCellText.mjs` 同一寫法,改一處須同改另一處.renderer 不得回傳物件(ag-grid 會當 DOM 節點 appendChild 而拋錯,並中斷整表渲染).只有該欄有 kpCellFormat 時(cellRendererParams.bCellFormat 為 true)才採用 valueFormatted;slot props 之 valueFormatted 亦同,否則 ag-grid 對推斷為物件之欄自帶之 '[object Object]' 會流入.
+- **規則**:預設 cellRenderer 與 CellSlotRenderer 之 fallback 一律經 `cvCellTextByParams` → `cvCellText`:null、undefined 為 '',字串與數值(含 ±Infinity)為 cstr,NaN(以 wsemi `isnan` 判)為 'NaN'(`JSON.stringify` 會得 'null',與空值及字串 'null' 無從分辨),其餘(物件、陣列、布林等)為 `JSON.stringify`,無法轉為 JSON 字串者(循環參照而拋錯;函數、Symbol、toJSON 回 undefined 者得 undefined)為 '';**回傳值恆為字串**.與 w-geo-vue 之 `src/js/getCellText.mjs` 同一寫法,改一處須同改另一處.**文字只以文字節點輸出**:預設 cellRenderer 回傳 `<span>` 元素並以 `textContent` 寫入,不得回傳字串(ag-grid 會解析為 HTML),也不得回傳元素以外之物件(ag-grid 會當 DOM 節點 appendChild 而拋錯,並中斷整表渲染);fallback 由 Vue 之 `h('span', 文字)` 輸出,兩路徑之 DOM 相同.只有該欄有 kpCellFormat 時(cellRendererParams.bCellFormat 為 true)才採用 valueFormatted;slot props 之 valueFormatted 亦同,否則 ag-grid 對推斷為物件之欄自帶之 '[object Object]' 會流入.
 - **單一擁有者**:F 模組層 `cvCellText`(145)、`cvCellTextByParams`(173).
 - **盤點**:`git grep -nE 'cvCellText(ByParams)?\(|bCellFormat' -- src/components/WAggridVue.vue`(11 筆)
 - **站點**:預設 renderer 2621、CellSlotRenderer fallback 538、cell-render slot props 532、cell-tooltip slot props 545、cellRendererParams 2616 與 2624:皆已套.
 - **對稱**:下載之 null 亦輸出 ''、NaN 亦輸出 'NaN'(R14),與畫面一致.
 - **已知限制**:無效日期(`new Date(NaN)`)之 toJSON 回傳 null,仍顯示 'null'.
-- **測試**:`test/unit-cellText.test.mjs` 之 CT1–CT5(取元件原始碼之兩函數以 node 執行:空值、字串與數值、物件與陣列、無法轉為 JSON 字串者、NaN,及經 `cvCellTextByParams` 之兩個來源)、`test/e2e-display-objcell.test.mjs` 之 OC1(16 格)、`test/e2e-display-slots.test.mjs` 之 S1、`test/e2e-kpCellFormat.test.mjs`(無 kpCellFormat 之物件欄仍顯示 JSON 字串).
+- **測試**:`test/unit-cellText.test.mjs` 之 CT1–CT5(取元件原始碼之兩函數以 node 執行:空值、字串與數值、物件與陣列、無法轉為 JSON 字串者、NaN,及經 `cvCellTextByParams` 之兩個來源)、`test/e2e-display-objcell.test.mjs` 之 OC1(16 格)、`test/e2e-display-text.test.mjs` 之 DT1～DT4(含標籤與實體之文字於顯示、格式化、更新、編輯後皆原樣)、`test/e2e-display-slots.test.mjs` 之 S1、`test/e2e-kpCellFormat.test.mjs`(無 kpCellFormat 之物件欄仍顯示 JSON 字串).
 - **來源**:2026-09-04 提交 d5a8d81、2026-09-05 提交 9ce2e47.
 
 ### R07 kpCellFormat 之作用範圍與簽名
