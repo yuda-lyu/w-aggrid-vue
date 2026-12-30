@@ -25,9 +25,9 @@
         <w-aggrid-vue id="e7" ref="e7" style="width:600px;" :height="150" :opt="opt.e7"></w-aggrid-vue>
         <div>e9: b 為函數(a 欄值為 a0 之列唯讀)</div>
         <w-aggrid-vue id="e9" ref="e9" style="width:600px;" :height="150" :opt="opt.e9"></w-aggrid-vue>
-        <div>e10: b 為函數(ro 列唯讀),filterall 為 show(只顯示 tag 為 show 之第 1、2 列)</div>
+        <div>e10: b 為函數(ro 列唯讀),tag 為隱藏欄,filterall 為 show(只顯示 tag 為 show 之第 1、2 列)</div>
         <w-aggrid-vue id="e10" ref="e10" style="width:600px;" :height="150" filterall="show" :opt="opt.e10"></w-aggrid-vue>
-        <div>e11: keys 重複(a、a、c;第二個 a 之 colId 為 a_1)</div>
+        <div>e11: keys 重複(a、a、c;第二個 a 之欄 id 為 a_1)</div>
         <w-aggrid-vue id="e11" ref="e11" style="width:600px;" :height="100" :opt="opt.e11"></w-aggrid-vue>
         <div>e12: b 為函數(boom 列拋出非 Error 且無法轉字串之值)</div>
         <w-aggrid-vue id="e12" ref="e12" style="width:600px;" :height="150" :opt="opt.e12"></w-aggrid-vue>
@@ -104,8 +104,8 @@
                         e6: mk({ kpCellEditable: { a: true, b: recorder, c: true } }),
                         e7: mk({ kpCellEditable: { a: true, b: 1, c: true } }),
                         e9: mk({ kpCellEditable: { a: true, b: function(p) { return p.data.a !== 'a0' }, c: true } }),
-                        //tag 不在 keys 內, 只供 filterall 比對(filterall 對 opt.rows 各列全部欄位值串接後比對)
-                        e10: mk({ rows: mkRows(4, [2]).map(function(r, i) { return Object.assign(r, { tag: (i === 1 || i === 2) ? 'show' : 'hide' }) }) }),
+                        //tag 為隱藏欄, 供 filterall 比對(filterall 比對 opt.keys 各欄, 含隱藏欄)
+                        e10: mk({ keys: ['a', 'b', 'c', 'd', 'tag'], kpHeadHide: { tag: true }, rows: mkRows(4, [2]).map(function(r, i) { return Object.assign(r, { tag: (i === 1 || i === 2) ? 'show' : 'hide' }) }) }),
                         e11: { keys: ['a', 'a', 'c'], kpCellEditable: { a: true, c: true }, rows: [{ a: 'a0', c: 'c0' }] },
                         e12: mk({ kpCellEditable: { a: true, b: throwerOpaque, c: true }, rows: mkRows(3, [], [1]) }),
                     },

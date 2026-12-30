@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-tw">
+<head>
+    <meta charset="UTF-8" />
+    <title>mount</title>
+    <script src="../../node_modules/vue/dist/vue.min.js"></script>
+    <script src="../../dist/w-aggrid-vue.umd.js"></script>
+</head>
+<body style="margin:0; padding:10px;">
+    <!-- 通用宿主頁: 各案例於頁面載入前(openPage 之 initScript)給 window.__cfg = () => [{ id, opt, filterall, slots, width, raw }], 頁面即依序掛載各表格 -->
+    <!-- slots 為物件, 鍵為 slot 名, 值為 (props) => 文字(cell-render、head-render)或 HTML(cell-tooltip、head-tooltip) -->
+    <!-- raw 為 true 者其 opt 不進宿主之響應式數據(模擬使用端以計算屬性或模板內之物件給予), 由 window.__raw[id] 取得 -->
+    <!-- 案例改設定: window.__vm.gs[n].opt = …; 元件實例: window.__g(id) -->
+    <input id="outside" />
+    <div id="app"></div>
+    <script>
+        Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
+        window.__ev = []
+        window.__raw = {}
+        window.__vm = new Vue({
+            data: function() {
+                let gs = (window.__cfg || function() { return [] })()
+                gs.forEach(function(g) {
+                    if (g.raw) {
+                        window.__raw[g.id] = g.opt
+                        delete g.opt
+                    }
+                })
+                return { gs }
+            },
+            render: function(h) {
+                return h('div', this.gs.filter(function(g) {
+                    return g.show !== false
+                }).map(function(g) {
+                    let scopedSlots = {}
+                    Object.keys(g.slots || {}).forEach(function(k) {
+                        let f = g.slots[k]
+                        scopedSlots[k] = function(props) {
+                            let r = f(props)
+                            if (r === '') {
+                                return []
+                            }
+                            return [k.indexOf('tooltip') > 0 ? h('div', { domProps: { innerHTML: r } }) : h('span', String(r))]
+                        }
+                    })
+                    return h(g.comp || 'w-aggrid-vue', {
+                        key: g.id,
+                        ref: g.id,
+                        attrs: { id: g.id },
+                        style: { width: (g.width || 1200) + 'px', marginBottom: '10px' },
+                        props: Object.assign({ opt: g.raw ? window.__raw[g.id] : g.opt }, g.filterall === undefined ? {} : { filterall: g.filterall }),
+                        scopedSlots,
+                    })
+                }))
+            },
+        }).$mount('#app')
+        window.__g = function(id) {
+            return window.__vm.$refs[id]
+        }
+    </script>
+</body>
+</html>

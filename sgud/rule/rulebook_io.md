@@ -17,20 +17,21 @@
 
 - **規則**:
   - downloadData:keys 為 vo.keys(opt.keys 順序,含隱藏欄),rows 為 vo.rows(全部列,不受表頭過濾、filterall、排序影響).
-  - downloadDisplayData、getDisplayData:keys 為 `getDisplayDataKeys()`,即 `getAllDisplayedColumns()` 之 colId(畫面欄序:左固定、中間、右固定,含拖曳後之順序);rows 為 `forEachNodeAfterFilterAndSort` 之 node.data.
+  - downloadDisplayData、getDisplayData:keys 為 `getDisplayDataKeys()`,即 `getAllDisplayedColumns()` 各欄之 `colDef.field`(晚於 2.1.108;原為 colId,鍵重複之第二欄得 `<key>_1`;畫面欄序:左固定、中間、右固定,含拖曳後之順序);rows 為 `forEachNodeAfterFilterAndSort` 之 node.data.
   - 兩者皆不含置頂、置底列.畫面欄序不得用 getColumnState(其順序不反映固定欄位置).
 - **單一擁有者**:getDisplayDataKeys(2659).
-- **盤點**:`git grep -nE '^[^/]*(getAllDisplayedColumns|getAllGridColumns|getColumnState|forEachNodeAfterFilterAndSort|forEachNode)\(' -- src/components/WAggridVue.vue`(8 筆)
+- **盤點**:`git grep -nE '^[^/]*(getAllDisplayedColumns|getAllGridColumns|getColumnState|forEachNodeAfterFilterAndSort|forEachNode)\(' -- src/components/WAggridVue.vue`(9 筆;下表行號為 2026-10-07 之值,以函式名定位)
 - **站點**:
 
 | 行 | 位置 | 狀態 |
 |---|---|---|
+| — | showKeys(記錄套用後各欄之顯示與欄序,R35)、`findColumns`(由 key 找欄,R32) | 範圍外:非下載與顯示數據 |
 | 2668 | getDisplayDataKeys | 已套 |
 | 2688 | getDisplayData | 已套 |
 | 2803 | downloadDisplayData | 已套 |
 | 2711 | getNowData(forEachNode,鍵為 vo.keys) | 範圍外:取全部列,非畫面欄序 |
 | 592 | HeaderSlotRenderer 數排序欄數 | 範圍外:只計數,與欄序無關 |
-| 1597 起 | pasteText(列序 forEachNodeAfterFilterAndSort;欄序 getAllGridColumns,略過隱藏欄與不可編輯儲存格〔逐儲存格 isCellEditable,見 R22〕;固定欄另分區、只貼固定欄) | 已驗:一般、排序後、隱藏欄、不可編輯欄(e2e-pasteText PT1–PT4 真滑鼠單擊 + 真鍵盤 Ctrl+V;api-pasteText PA1–PA4 宿主呼叫公開方法之契約)、函數型 editable 與真鍵盤 Ctrl+V(e2e-pasteEditable PT5–PT18)、文字之解析與各列欄數(R30,e2e-pasteText PT19–PT27);**未驗**:固定欄之貼上規則 |
+| 1597 起 | pasteText(列序 forEachNodeAfterFilterAndSort;欄序 getAllGridColumns,略過隱藏欄與不可編輯儲存格〔逐儲存格 isCellEditable,見 R22〕;固定欄另分區、只貼固定欄;鍵盤貼上為 Ctrl+V 或 Cmd+V〔同時按 Alt 或 Shift 者維持原處置〕,`evPaste` 讀參數 `e`,且只採用事件路徑上最近之表格根元素為本元件者,頁面他處與儲存格內巢狀表格之貼上不寫 `vo.dataPasted`) | 已驗:一般、排序後、隱藏欄、不可編輯欄(e2e-pasteText PT1–PT4 真滑鼠單擊 + 真鍵盤 Ctrl+V;api-pasteText PA1–PA4 宿主呼叫公開方法之契約)、函數型 editable 與真鍵盤 Ctrl+V(e2e-pasteEditable PT5–PT18)、文字之解析與各列欄數(R30,e2e-pasteText PT19–PT27);貼上之發生處與 Cmd+V(e2e-pasteUploadSync PS1–PS4);**未驗**:固定欄之貼上規則 |
 
 - **測試**:P_pinnedLeft_disp、P_pinnedLeft_raw、P_moved_disp、Q_sort_disp、Q_sort_raw、Q_filterall_disp、Q_filterall_raw、Q_pinnedRows_disp、Q_pinnedRows_raw、Q_filteredToZero_disp、H_addHidden、H_hiddenOnly、H_allHiddenAdd、D_hideViaHook、G_getDisplayData_pinned、G_getDisplayData_plain、G_keys_pinned、N_preReady_disp、N_preReady_raw、N_destroyed_raw、X3、K_displayExcludeHidden;pasteText PT1–PT4(e2e-pasteText)、PA1–PA4(api-pasteText).
 - **來源**:2026-10-06 下載複審 R1、R9、R14、R24.
@@ -38,13 +39,13 @@
 ### R14 下載之值:提取、格式化與正規化
 
 - **規則**:
-  1. 依 useKeys 由來源列以 lodash get 取原值;useFormat 時以 `(原值, key, 完整來源列, null)` 呼叫格式化函數,回傳非 null、undefined 才採用;仍為 undefined 者為 ''.
+  1. 依 useKeys 由來源列以 `getRowValue`(R32)取原值,寫入新列用 `setRowValue`;useFormat 時以 `(原值, key, 完整來源列, null)` 呼叫格式化函數,回傳非 null、undefined 才採用;仍為 undefined 者為 ''.
   2. 取出之值 cloneDeep 後寫入新列物件,掛鉤改寫巢狀值不影響表格數據.
   3. funGetLtdtHook 之後另建列物件,把 useKeys 欄之 null 轉為 ''(畫面亦顯示空白);掛鉤收到的仍是原值.
   4. 表頭一律 map 為新陣列,不與 useKeys 或呼叫端之陣列同址;useHead 時取 kpHead,無對應者退回 key.
   5. 其餘值依 wsemi ltdtkeys2mat 轉換(wsemi 1.9.61 起,下載檔之文字表示):布林為 'true'、'false',物件與陣列為鍵排序後之 JSON 字串,NaN 為 'NaN'、Infinity 為 'Infinity'、-Infinity 為 '-Infinity',Date 為不帶引號之 ISO 字串(如 `2026-01-02T00:00:00.000Z`),函數視為 null(第 6 節 #2).本套件先把 useKeys 欄之 null 轉為空白(第 3 點),故 wsemi 之 null ⇒ 'null' 不會出現在下載檔;undefined 亦為空白.1.9.60 以前為 NaN ⇒ 'null'、Infinity ⇒ 空白、Date ⇒ 帶引號之 JSON 字串,已不適用.
 - **單一擁有者**:downloadCore(320–377).
-- **盤點**:`git grep -nE 'cloneDeep\(v\)|isnull\(t\[key\]\)|let heads = map|haskey\(vo\.kpHead' -- src/components/WAggridVue.vue`(4 筆:337、361、372、373)
+- **盤點**:`git grep -nE 'cloneDeep\(v\)|isnull\(getRowValue\(t, key\)\)|let heads = map|getOwn\(vo\.kpHead,' -- src/components/WAggridVue.vue`(4 筆)
 - **站點**:皆在 downloadCore,已套.
 - **測試**:V_types_raw、V_types_disp、R_nestedRaw、R_nestedDisp、R_constKeys1、R_constKeys2、R_constKeysDisp1、R_constKeysDisp2、L_keysAlias、R_retMutate、K_unknown、K_unknownHead、K_dup、K_permute_disp、K_permute_raw、D1、D1b、D1c、D7、E_displayNoRows、W_wtable_emptyHead.
 - **來源**:2026-10-06 下載複審 R2、R7、R10、R11、R12.
@@ -111,13 +112,14 @@
   3. 讀檔:非 xlsx → `can not read excel`;分頁索引 ≥ 分頁數 → `can not get data from sheet`(err 為說明字串).
   4. 套用 kpConvertKeysWhenUploadData 之鍵轉換.
   5. beforeUpload:一律 `await`(同步陣列、Promise、thenable 皆可);回 undefined、非陣列、含非物件之列(`!isobj`,允許 {})→ `invalid beforeUpload return`(undefined 時 err 提示 missing return?,列錯誤指出索引).
-  6. 寫入前檢查,須在 beforeUpload 之後(w-table-vue 之包裝於無有效數據時先 reject 其哨兵)、投影之前(投影後各列皆有 keys 之鍵,無從判斷原列有無值):0 列 → `no data`;無任一列有任一 keys 之值(`!isundefined(get(row, key))`,與 pickRowsByKeys 取值一致)→ `no matching keys`;全部列於 keys 之值皆為 ''、null、undefined → `no data`(0 與 false 為有值;個別空白列照寫).
-  7. pickRowsByKeys(R04)→ replace 或 append(append 重建既有列物件)→ `set(vo, 'opt.rows', rows)` → resolve 該陣列(即 opt.rows).
+  6. 寫入前檢查,須在 beforeUpload 之後(w-table-vue 之包裝於無有效數據時先 reject 其哨兵)、投影之前(投影後各列皆有 keys 之鍵,無從判斷原列有無值):0 列 → `no data`;無任一列有任一 keys 之值(`!isundefined(getRowValue(row, key))`,與 pickRowsByKeys 取值一致)→ `no matching keys`;全部列於 keys 之值皆為 ''、null、undefined → `no data`(0 與 false 為有值;個別空白列照寫).
+  7. pickRowsByKeys(R04)→ replace 或 append(append 重建既有列物件)→ `set(vo, 'opt.rows', rows)` → 同步 `vo.rows` 為同一陣列並 `await $nextTick()`(晚於 2.1.108;使完成後立即呼叫之 pasteText、downloadDisplayData、uploadData 皆以新列為準,opt 未經 Vue 響應式處理者亦同)→ resolve 該陣列(即 opt.rows);其間元件已銷毀者照常 resolve.
   8. 不需表格(R19 刻意不套):元件銷毀後呼叫仍開窗、resolve 並寫入呼叫端之 opt.rows(與 downloadData 一致);開窗前不得加入表格狀態之檢查(違反第 1 步).
 - **單一擁有者**:uploadData.
 - **盤點**:`git grep -nE '^[^/]*(await |Promise\.reject\(|pickRowsByKeys\(rows|set\(vo, .opt\.rows)' -- src/components/WAggridVue.vue`,取 uploadData 範圍內之 16 筆核對順序:第一個 await 為選檔;11 個 reject 皆在 pickRowsByKeys 之前;寫入在最後.範圍外之命中(其他方法之 await、pasteText 之寫入)不屬本條.
 - **站點**:uploadData,已套.
-- **測試**:`test/e2e-upload-matrix.test.mjs`(上傳 62 格,含取消選檔 C_cancel)、`test/e2e-examples-upload.test.mjs`(官方範例 8 情境)、E17(銷毀後上傳).
+- **多次呼叫**:前一次尚未選檔即再次呼叫者,各次獨立完成,依完成先後寫入(wsemi 1.9.132 之選檔函數各次用各自之元素);不加佇列.
+- **測試**:`test/e2e-upload-matrix.test.mjs`(上傳 62 格,含取消選檔 C_cancel)、`test/e2e-pasteUploadSync.test.mjs` 之 PS5～PS9(完成當下之同步)、PS10(前一次尚未選檔即再次呼叫)、`test/e2e-examples-upload.test.mjs`(官方範例 8 情境)、E17(銷毀後上傳).
 - **來源**:2026-10-06 上傳複審 Q1–Q4、Q8、R1–R4、R9–R11、R17、R18.
 
 ## 5. 範例與文件

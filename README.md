@@ -87,6 +87,16 @@ export default {
 
 ## Breaking changes
 
+版本晚於 2.1.108:
+
+- **`filterall` 改為逐欄比對畫面顯示之文字**:任一欄之文字含關鍵字即保留該列(區分大小寫);原本把各欄之值接成一段文字比對,跨兩欄才成立之關鍵字也會命中.只比對 `opt.keys` 內之欄位(含隱藏欄),有 `opt.kpCellFormat` 之欄以格式化後之文字比對.給陣列時任一關鍵字命中即保留,給數字時以其文字比對,其他無效值(如 `null`)視同未給而顯示全部列.
+- **欄位 key 一律為字面鍵名**:含 `.` 之 key(如 `'a.b'`)讀寫列之 `'a.b'` 鍵,不再解析為巢狀路徑.要顯示巢狀值者,請先攤平為單層欄位再給予 `opt.rows`.
+- **`opt.defHeadFilterType` 與 `opt.kpHeadFilterType` 不再接受 `'set'`**:可用值為 `'num'`、`'text'`、`'time'`.`opt.defHeadFilterType` 無效時為 `'num'`,`opt.kpHeadFilterType` 之某欄無效時為 `opt.defHeadFilterType`,並於 console 提示.
+- **`showKeys` 切換之欄位於其他設定變更後保留**:原本改變 `opt` 之任一設定都會還原為 `opt.kpHeadHide` 之顯示.要還原者請改變 `opt.keys` 或 `opt.kpHeadHide` 之內容,或再次呼叫 `showKeys`.
+- **`opt.keys` 有重複之 key 時,slot 之 `key` 與 `getDisplayDataKeys` 皆為原 key**:原本第二欄為 `<key>_1`.
+- **欄寬與欄合併之無效值採預設**:`opt.defHeadMinWidth`、`opt.defHeadMaxWidth`、`opt.kpHeadWidth` 須為 0 以上之有限數值或其數字字串,其餘視為未給;`opt.kpColSpan` 函數之回傳值須為 1 以上之整數,其餘視為 1(原本小數會取整).
+- **以鍵盤貼上時,只採用發生於該表格內之貼上**:先在頁面他處貼上之文字不再用於表格.
+
 版本晚於 2.1.107:
 
 - **儲存格一律顯示為文字,不解析為 HTML**:沒有使用 `cell-render` slot 之欄,資料值與 `opt.kpCellFormat` 之回傳值一律照原文顯示(`<b>a</b>` 顯示為這 8 個字元),與只使用 `cell-tooltip` slot 時相同.要顯示元素、樣式或連結者改用 `cell-render` slot.

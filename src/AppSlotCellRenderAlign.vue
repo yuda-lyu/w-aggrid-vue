@@ -84,7 +84,7 @@ export default {
                     'left': 'left',
                     'right': 'right',
                 },
-                kpHeadFilterType: { //default: num (num,text,time,set)
+                kpHeadFilterType: { //default: num (num,text,time)
                     'noWrap': 'text',
                     'center': 'text',
                     'top': 'text',

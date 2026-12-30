@@ -4,21 +4,21 @@
 
 ### R06 儲存格文字只經 cvCellText;valueFormatted 以 bCellFormat 門控
 
-- **規則**:預設 cellRenderer 與 CellSlotRenderer 之 fallback 一律經 `cvCellTextByParams` → `cvCellText`:null、undefined 為 '',字串與數值(含 ±Infinity)為 cstr,NaN(以 wsemi `isnan` 判)為 'NaN'(`JSON.stringify` 會得 'null',與空值及字串 'null' 無從分辨),其餘(物件、陣列、布林等)為 `JSON.stringify`,無法轉為 JSON 字串者(循環參照而拋錯;函數、Symbol、toJSON 回 undefined 者得 undefined)為 '';**回傳值恆為字串**.與 w-geo-vue 之 `src/js/getCellText.mjs` 同一寫法,改一處須同改另一處.**文字只以文字節點輸出**:預設 cellRenderer 回傳 `<span>` 元素並以 `textContent` 寫入,不得回傳字串(ag-grid 會解析為 HTML),也不得回傳元素以外之物件(ag-grid 會當 DOM 節點 appendChild 而拋錯,並中斷整表渲染);fallback 由 Vue 之 `h('span', 文字)` 輸出,兩路徑之 DOM 相同.只有該欄有 kpCellFormat 時(cellRendererParams.bCellFormat 為 true)才採用 valueFormatted;slot props 之 valueFormatted 亦同,否則 ag-grid 對推斷為物件之欄自帶之 '[object Object]' 會流入.
-- **單一擁有者**:F 模組層 `cvCellText`(145)、`cvCellTextByParams`(173).
-- **盤點**:`git grep -nE 'cvCellText(ByParams)?\(|bCellFormat' -- src/components/WAggridVue.vue`(11 筆)
+- **規則**:預設 cellRenderer 與 CellSlotRenderer 之 fallback 一律經 `cvCellTextByParams` → `cvCellText`:null、undefined 為 '',字串與數值(含 ±Infinity)為 cstr,NaN(以 wsemi `isnan` 判)為 'NaN'(`JSON.stringify` 會得 'null',與空值及字串 'null' 無從分辨),BigInt 為十進位文字,其餘(物件、陣列、布林等)為 `JSON.stringify`,無法轉為 JSON 字串者(循環參照而拋錯;函數、Symbol、toJSON 回 undefined 者得 undefined)為 '';**回傳值恆為字串**.`cvCellText` 晚於 2.1.108 起匯入共用之 `w-component-vue/src/js/cvCellText.mjs`,本套件不自寫.**文字只以文字節點輸出**:預設 cellRenderer 回傳 `<span>` 元素並以 `textContent` 寫入,不得回傳字串(ag-grid 會解析為 HTML),也不得回傳元素以外之物件(ag-grid 會當 DOM 節點 appendChild 而拋錯,並中斷整表渲染);fallback 由 Vue 之 `h('span', 文字)` 輸出,兩路徑之 DOM 相同.只有該欄有 kpCellFormat 時(cellRendererParams.bCellFormat 為 true)才採用 valueFormatted;slot props 之 valueFormatted 亦同,否則 ag-grid 對推斷為物件之欄自帶之 '[object Object]' 會流入.
+- **單一擁有者**:w-component-vue 之 `cvCellText`;F 模組層 `cvCellTextByParams`、`genGetCellText`(供 filterall 取同一文字,R33).
+- **盤點**:`git grep -nE 'cvCellText(ByParams)?\(|bCellFormat' -- src/components/WAggridVue.vue`(12 筆)
 - **站點**:預設 renderer 2621、CellSlotRenderer fallback 538、cell-render slot props 532、cell-tooltip slot props 545、cellRendererParams 2616 與 2624:皆已套.
 - **對稱**:下載之 null 亦輸出 ''、NaN 亦輸出 'NaN'(R14),與畫面一致.
 - **已知限制**:無效日期(`new Date(NaN)`)之 toJSON 回傳 null,仍顯示 'null'.
-- **測試**:`test/unit-cellText.test.mjs` 之 CT1–CT5(取元件原始碼之兩函數以 node 執行:空值、字串與數值、物件與陣列、無法轉為 JSON 字串者、NaN,及經 `cvCellTextByParams` 之兩個來源)、`test/e2e-display-objcell.test.mjs` 之 OC1(16 格)、`test/e2e-display-text.test.mjs` 之 DT1～DT4(含標籤與實體之文字於顯示、格式化、更新、編輯後皆原樣)、`test/e2e-display-slots.test.mjs` 之 S1、`test/e2e-kpCellFormat.test.mjs`(無 kpCellFormat 之物件欄仍顯示 JSON 字串).
+- **測試**:`test/unit-cellText.test.mjs` 之 CT1–CT5(匯入共用之 cvCellText,並取元件原始碼之 `cvCellTextByParams` 以 node 執行:空值、字串與數值、物件與陣列、無法轉為 JSON 字串者、NaN,及經 `cvCellTextByParams` 之兩個來源)、`test/e2e-display-objcell.test.mjs` 之 OC1(16 格)、`test/e2e-display-text.test.mjs` 之 DT1～DT4(含標籤與實體之文字於顯示、格式化、更新、編輯後皆原樣)、`test/e2e-display-slots.test.mjs` 之 S1、`test/e2e-kpCellFormat.test.mjs`(無 kpCellFormat 之物件欄仍顯示 JSON 字串).
 - **來源**:2026-09-04 提交 d5a8d81、2026-09-05 提交 9ce2e47.
 
 ### R07 kpCellFormat 之作用範圍與簽名
 
-- **規則**:`opt.kpCellFormat[key](value, key, row, params)` 作用於畫面顯示(colDef.valueFormatter)與下載(useFormat 為 true 時);排序與過濾依原值.row 一律為該列完整數據(畫面為 params.data,下載為完整來源列),下載時 params 為 null.回傳值原樣使用,套件不檢查、不轉換(含 Promise);回傳 null、undefined 代表不格式化.所有原值(含空值)原樣傳入,空值如何呈現由呼叫端決定.
-- **單一擁有者**:畫面為 keys2columns 之 valueFormatter(1921–1931);下載為 downloadCore 之提取段(320–340).
-- **盤點**:`git grep -n 'funCellFormat(' -- src/components/WAggridVue.vue`(2 筆:328 下載、1928 畫面)
-- **站點**:兩筆皆已套.
+- **規則**:`opt.kpCellFormat[key](value, key, row, params)` 作用於畫面顯示(colDef.valueFormatter)、下載(useFormat 為 true 時)與 filterall 之比對文字(R33,params 為 null);排序與表頭過濾依原值.row 一律為該列完整數據(畫面為 params.data,下載為完整來源列),下載時 params 為 null.回傳值原樣使用,套件不檢查、不轉換(含 Promise);回傳 null、undefined 代表不格式化.所有原值(含空值)原樣傳入,空值如何呈現由呼叫端決定.
+- **單一擁有者**:畫面為 keys2columns 之 valueFormatter;下載為 downloadCore 之提取段;filterall 為 `genGetCellText`.
+- **盤點**:`git grep -n 'funCellFormat(' -- src/components/WAggridVue.vue`(3 筆:filterall、下載、畫面各 1)
+- **站點**:三筆皆已套.
 - **測試**:`test/e2e-kpCellFormat.test.mjs` 之 F1–F11;下載 F_rowDep_raw_exclMake、F_rowDep_disp_exclMake、F_rowDep_raw、F_order_raw、F_order_raw_reorder、K_dupFmt(重複 key 不重複格式化)、L_addRowsNoSource(掛鉤新增之列不再格式化)、F_throw_raw、F_formatDisplayExclude、F_formatOff.
 - **來源**:2026-09-05 提交 9ce2e47;使用者裁示「回傳值由呼叫端負責」;2026-10-06 下載複審 R10、R21.
 
@@ -26,8 +26,9 @@
 
 - **規則**:HeaderSlotRenderer(head-render、head-tooltip slot 時使用)須自行實作 ag-grid 預設 HeaderComp 之:filter 圖示(聽 column 之 filterChanged,未過濾時 ag-hidden)、選單鈕常駐(gridOption suppressMenuHide 時加 ag-header-menu-always-show)、排序箭頭與多欄排序序號(聽 grid 層級之 sortChanged).凡 addEventListener 或 on 必有對應之 removeEventListener 或 clear,於 beforeDestroy 執行;grid 可能已銷毀時先檢查 isDestroyed 並 try/catch.
 - **單一擁有者**:HeaderSlotRenderer(463–664).
-- **盤點**:`git grep -nE 'addEventListener\(|removeEventListener\(|\.de\.(on|clear)\(' -- src/components/WAggridVue.vue`(10 筆,須兩兩成對)
+- **盤點**:`git grep -nE 'addEventListener\(|removeEventListener\(|\.de\.(on|clear)\(' -- src/components/WAggridVue.vue`(14 筆,須兩兩成對)
 - **站點**:sortChanged 616 與 658、filterChanged 624 與 651、window paste 902 與 917、domDetect 884 與 911、標頭容器 scroll(R21)1352 與 1356:皆成對,已套.
+- **slot 之 `key`**:head-render、head-tooltip、cell-render、cell-tooltip 收到之 `key` 皆為該欄之 `colDef.field`(即 `opt.keys` 之原鍵);鍵重複之第二欄、與物件內建成員同名者之 colId 為 `<key>_1`,不得以之為 `key`(R32 規則 6;`e2e-ownKeys` 之 OK1、OK10).提示之監聽見 R34.
 - **測試**:`test/e2e-display-slots.test.mjs` 之 S2(選單鈕常駐)、S3、S4(過濾圖示)、S6(排序圖示)、S8(Shift 多欄排序之序號,預設表頭與 head-render 表頭對稱);監聽成對移除以本條盤點指令靜態核對,無動態測試.
 - **來源**:2026-09-04 提交 d5a8d81、58b2d36.
 
@@ -49,7 +50,7 @@
 
 ### R11 showKeys 只傳最小欄位狀態
 
-- **規則**:`applyColumnState` 只給 `{ colId, hide }`,不回灌 getColumnState 之 width、sort、pinned;opt.applyOrder 預設 true(依 keys_new 重排),false 時只切換顯示並保留目前欄序(含使用者拖曳後之順序);固定欄(pinned)不論順序一律在左區.
+- **規則**:`applyColumnState` 只給 `{ colId, hide }`(colId 取自 `findColumns` 所得之 Column,R32),不回灌 getColumnState 之 width、sort、pinned;其後 opt 變更時結果之保留見 R35;opt.applyOrder 預設 true(依 keys_new 重排),false 時只切換顯示並保留目前欄序(含使用者拖曳後之順序);固定欄(pinned)不論順序一律在左區.
 - **盤點**:`git grep -nE 'applyColumnState\(|applyOrder' -- src/components/WAggridVue.vue`(9 筆,皆在 showKeys)
 - **站點**:showKeys,已套;applyOrder、opt 無效時之提示屬 R01,keys 之契約屬 R02.
 - **測試**:`test/e2e-showKeys.test.mjs`(SK1–SK19);範例 SKX1、SKX2、AL-*(`test/e2e-examples-display.test.mjs`).
@@ -58,13 +59,13 @@
 ### R20 過濾狀態以同步之 getFilterModel 取得;filterChange 每次變更恰 1 次、表格不存在不發
 
 - **規則**:
-  1. getFilters 先 `await $nextTick()`(首次 render 中由 computed changeFilterall 觸發時子組件 ag-grid 尚未建立),再以 getApiOrThrow(R19)取 api,以同步之 `getFilterModel()` 取生效中之模型(含隱藏欄),依 opt.keys 之順序以 `fm[key]` 收 iseobj 者(getFilterModel 之鍵序為過濾器建立順序;key 含 '.' 時不可用 lodash get).不使用 `getColumnFilterInstance`(對未啟用過濾之欄與不存在之 key 永不 resolve),不讀非公開之 appliedModel.
+  1. getFilters 先 `await $nextTick()`(首次 render 中由 computed changeFilterall 觸發時子組件 ag-grid 尚未建立),再以 getApiOrThrow(R19)取 api,以同步之 `getFilterModel()` 取生效中之模型(含隱藏欄),依 opt.keys 之順序,以該 key 之欄(`findColumn`)之 colId 自 fm 收 iseobj 者(getFilterModel 以 colId 為鍵,鍵序為過濾器建立順序).不使用 `getColumnFilterInstance`(對未啟用過濾之欄與不存在之 key 永不 resolve),不讀非公開之 appliedModel.
   2. opt.filterChange 於掛載與 filterall 變更(from 'filterall')、表頭過濾變更(from 'heads',含 setHeadFilter、clearHeadFilter、clearHeadFilterAll 與使用者於浮動過濾之輸入)各發 1 次;flts 為觸發後下一個更新週期讀取之狀態;各事件依觸發順序發出.
   3. 表格不可用時不發事件(取得過濾狀態之前或之後銷毀皆然);表格可用而取得失敗時以 `[w-aggrid-vue] triggerFilterChange:` 記錄且不發,不以錯誤之過濾狀態通知呼叫端.呼叫端之 filterChange 自身拋錯則原樣傳出(R02 第 4 項).
   4. clearHeadFilterAll:有生效過濾時由 ag-grid 之 setFilterModel 觸發 onFilterChanged(不再自行觸發),無生效過濾時自行觸發,皆恰 1 次.
   5. computed changeFilterall 只應依賴 filterall:triggerFilterChange 於同步段只讀 filterall,vo.keys 由 getFilters 於 await 之後讀取(否則 opt 換成新 keys 陣列時 computed 重算而多發 filterall 事件).
 - **單一擁有者**:getFilters、triggerFilterChange、clearHeadFilterAll.
-- **盤點**:`git grep -nE 'getColumnFilterInstance|getFilterModel\(|onFilterChanged\(|triggerFilterChange\(' -- src/components/WAggridVue.vue`(9 行;getColumnFilterInstance 須為 0)
+- **盤點**:`git grep -nE 'getColumnFilterInstance|getFilterModel\(|onFilterChanged\(|triggerFilterChange\(' -- src/components/WAggridVue.vue`(10 行,其中 getColumnFilterInstance 只在註解)
 - **站點**:
 
 | 位置 | 處置 | 狀態 |

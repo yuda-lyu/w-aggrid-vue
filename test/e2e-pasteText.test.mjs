@@ -7,7 +7,7 @@
 //  ⑥觀察: 畫面各欄儲存格文字(主)、宿主 opt.rows(同步更新)、元件數據(getNowData)、opt.rowsChange 送出之值(p5、p6)、console 與 pageerror
 //PT19 起驗資料對位(規則帳本 R30): 空白儲存格、空白列、含換行或 Tab 之儲存格、各列欄數不同; 解析本身之逐格規則見 unit-parsePasteText
 //受測之元件由 before 自現行 src 打包(test/tools/srcDist.mjs), 不依賴 dist/ 已重建
-//觸發貼上之入口: 只有 agCellKeyDown(Ctrl+KeyV), 見 e2e-pasteEditable.test.mjs 首註解
+//觸發貼上之入口: 只有 agCellKeyDown(Ctrl+KeyV、Cmd+KeyV), 見 e2e-pasteEditable.test.mjs 首註解
 //公開方法 pasteText 之程式呼叫契約(宿主按鈕呼叫, 不經使用者貼上動作)見 api-pasteText.test.mjs(PA1–PA4); 函數型 kpCellEditable 見 e2e-pasteEditable.test.mjs
 //未涵蓋: 固定欄之貼上規則, 記於規則帳本 R13 為未驗
 //標準圖: 本套件未產製標準圖(規則帳本 7.4/9, 待使用者裁示), 本檔不新增; 視覺面以畫面儲存格文字之語意斷言代替

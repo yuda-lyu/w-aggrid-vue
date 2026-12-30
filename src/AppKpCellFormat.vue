@@ -70,7 +70,7 @@ export default {
                         return Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                     },
                 },
-                kpHeadFilterType: { //default: num (num,text,time,set)
+                kpHeadFilterType: { //default: num (num,text,time)
                     'make': 'text',
                     'model': 'text',
                     'price': 'num',

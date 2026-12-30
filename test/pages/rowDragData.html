@@ -107,7 +107,7 @@
                 //  filterR3 / filterR0: opt.rows 換成不含原列 3 / 原列 0 之新陣列; cloneAll: opt.rows 換成全部為複製物件(新物件、欄位值同)之新陣列;
                 //  sortedWrite: 使用端自行寫入「已排好」之新陣列(同一批原列物件, 次序為 R4、R3、N、R2、R1、R0, N 為新增列); keysA: opt.keys 改為只有 a;
                 //  keysAO: opt.keys 改為 a 與巢狀物件欄 o(RW12, 配 window.__mutRows 驗 rowDragChange 之 rows 為深複本);
-                //  keysClear: 就地清空 opt.keys(splice(0), 使其無效; vo.keys 與 opt.keys 為同一陣列, 故一併被清空; RW13)
+                //  keysClear: 就地清空 opt.keys(splice(0), 使其無效; 元件所持者為其副本, 不受影響; RW13)
                 //  換新陣列者(addRowNew、filterR3、filterR0、cloneAll、sortedWrite)於指派後記 window.__hostArr 為宿主所給之陣列, 供測試驗元件未把它換成別的陣列(不寫回之案)
                 act: function(name) {
                     let d1 = this.opt.d1

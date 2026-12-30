@@ -12,20 +12,20 @@
 | 4 | 下載後再上傳:格式化後之字串不可逆;以 useHead 下載之表頭須設 kpConvertKeysWhenUploadData 反向對照 | downloadData 之 JSDoc | 呼叫端 |
 | 5 | 置頂、置底列不輸出(與 ag-grid 匯出不同) | Q_pinnedRows_disp、Q_pinnedRows_raw | 刻意 |
 | 6 | 同一 tick 內改 opt 後立即下載會取得舊數據,須待 $nextTick | downloadData 之 JSDoc | 呼叫端 |
-| 7 | uploadData 須於使用者操作之事件處理函數內呼叫,否則不開窗、Promise 不結束;並發呼叫依完成先後寫入;parseSheetInd 依活頁簿順序且含隱藏分頁;reject 不回復 beforeUpload 自身對外之改動 | uploadData 之 JSDoc;2026-10-06 複審實測 | 呼叫端 |
+| 7 | uploadData 須於使用者操作之事件處理函數內呼叫,否則不開窗、Promise 不結束;並發呼叫依完成先後寫入,前一次之選檔視窗尚未結束者不會完成;parseSheetInd 依活頁簿順序且含隱藏分頁;reject 不回復 beforeUpload 自身對外之改動 | uploadData 之 JSDoc;2026-10-06 複審實測 | 呼叫端 |
 | 8 | cell-tooltip、head-tooltip slot 取掛載時之靜態 HTML 快照,不支援事件、子組件狀態與響應式更新 | prop opt 之 JSDoc(@vue-slot) | 設計限制 |
 | 9 | slot 內固定高控制項之垂直置中由呼叫端以 flex wrapper 處理(ag-grid 31 無垂直對齊選項;儲存格為 inline-block) | 範例 slotCellRenderAlign;2026-09-16 終審 | 呼叫端 |
 | 10 | mat 掛鉤之儲存格值原樣交給寫檔器:物件、陣列、函數、Symbol、BigInt、NaN、Infinity、undefined 寫成空白格;帶 value 鍵之物件被當成儲存格設定(寫入 value;帶 formula 者寫成公式,讀回為空白;style、richText 等格式不符時寫檔失敗,只有 #1 之記錄);Invalid Date 寫成 'NaN';useHead 時 kpHead 之值亦原樣寫入表頭 | unit-hucre-limits 之儲存格值 18 格;M_cellObject、M_cellStyleBad;hucre `_inline-cells.mjs`、`xlsx/worksheet-writer.mjs` 之 serializeCell | 呼叫端(R15:回傳值原樣使用) |
 | 11 | 表格建立時沒有數據列(rows 為 [])且未設 cellDataType 時,setHeadFilter、clearHeadFilter 之 Promise 要到首批數據列載入後才結束,並於那時套用過濾與發出事件;clearHeadFilterAll、getFilters 照常結束 | ag-grid `setColumnFilterModel` 於型別推斷期間排隊(main.esm.mjs 之 isPendingInference);FL14 | ag-grid;呼叫端宜先載入數據再 await 過濾 |
 | 12 | '#N/A'、'#DIV/0!' 等 Excel 錯誤值字串寫成錯誤型儲存格(Excel 顯示為錯誤值;讀回仍為原字串),同 Excel 自身之輸入行為 | hucre `worksheet-writer.mjs` 之 EXCEL_ERRORS;unit-hucre-limits | hucre |
 | 13 | 分頁名之控制字元不被拒絕,寫成 `_xHHHH_`,讀回為該字面(名稱被改) | 2026-10-07 複審實測 | hucre |
-| 14 | opt.keys 有重複時,ag-grid 以 `<key>_1` 為第二欄之 colId;getFilters 依 opt.keys 取模型,第二欄之過濾不列入 flts,第一欄之模型重複列入 | 2026-10-07 複審實測(改寫前後相同) | 呼叫端(keys 應唯一) |
-| 15 | kpHeadFilterType 之 'set' 須 enterprise 版;community 版由 ag-grid 印警告後退回依資料型別之預設過濾器 | ag-grid;2026-10-07 複審實測 | ag-grid |
+| 14 | opt.keys 有重複時,ag-grid 以 `<key>_1` 為第二欄之 colId;getFilters 依 opt.keys 取模型,第二欄之過濾不列入 flts,第一欄之模型重複列入(晚於 2.1.108 起 slot 之 `key`、getDisplayDataKeys 皆為原 key,見 R32) | 2026-10-07 複審實測(改寫前後相同) | 呼叫端(keys 應唯一) |
+| 15 | (已解除:kpHeadFilterType 之 'set' 須 enterprise 版,community 版無法使用;晚於 2.1.108 起不列為有效值,給予者視為無效,見 R36) | ag-grid;2026-10-07 複審實測 | — |
 | 16 | getApi 為存取器:元件銷毀後回 null;呼叫端經 getApi 銷毀 ag-grid 後回傳已銷毀之 api(isDestroyed 為 true,其方法只印警告) | R19;X12 | 呼叫端 |
 | 17 | 元件或 ag-grid 銷毀後,uploadData 仍開窗並寫入呼叫端之 opt.rows;downloadData 仍產檔 | R17 第 8 步;E15、E17、X14 | 刻意(不需表格) |
 | 18 | (已修正,2026-10-28 agv-run03,見 R23;原載:列拖曳排序後 `opt.rows` 只保留 `opt.keys` 之欄位,不在 keys 內之欄位如供 editable 函數判斷之旗標 `ro` 隨之消失)——判定為缺陷(資料遺失),改為寫回保留全欄之原列物件 | 修前實測(探測:拖曳後 `{a,b,c,ro,note}` 變 `{a,b,c}`);e2e-rowDrag RD1–RD5 修前紅、修後綠 | 已解除,不再歸呼叫端 |
 | 19 | 貼上時自編輯器開啟中之儲存格按 Ctrl+V:ag-grid 編輯器先提交瀏覽器原生貼入之文字,再由 pasteText 判斷與覆寫,故 editable 函數看到的是提交後之資料(實測:e9 之 b 於 a0 唯讀,單擊 a0 後 Ctrl+V `X\t2` 得 `X|2|c0`;Escape 離開編輯器後再貼得 `X|b0|c0`) | 2026-10-28 實測(PT13 驗編輯器未開之路徑,PT15 為編輯器開啟之路徑) | ag-grid 編輯器 + 元件鍵盤路徑;JSDoc 已載;主控 2026-10-28 裁示維持現行 |
-| 20 | 貼上之既有邊界(外審 terra 2026-10-28 讀碼指出,本輪未實測、未改):①自置頂/置底列之儲存格按 Ctrl+V,keydown 之 `rowIndex` 為釘選列索引,pasteText 以之當主列畫面索引,貼入同索引之普通列;②左右固定欄同時存在時,固定欄分區以單一旗標處理,從某固定欄貼多欄可能跳到另一側固定欄;③未傳起點欄且畫面首欄為隱藏或固定欄時,預設起點在隱藏/固定判斷之後才指定,整批不貼;④field 含點(巢狀路徑)時 ag-grid 讀巢狀值而貼上寫入字面鍵;⑤(已修正,見 R30;原載:貼上資料不等長時,短列缺欄寫成 undefined,首列較短時後續列多餘欄被截.成因:欄數上限取自首列 `size(dataPaste[0])`,且寫入前不核對該列之欄數;同一段另因解析時去空白、捨空列而使首欄空白、空白列之資料錯位,一併於 R30 修正);⑥`rows` 內多列為同一物件時 transaction 重複命中第一個節點;⑦kpColSpan 逐列跨欄時,被跨度蓋住之欄(畫面無該列之儲存格)仍會被寫入(未實測) | 外審 terra;①②③⑤為讀碼確認 | 既有行為,與 editable 無涉(①之判斷對象與寫入對象同為普通列,無回歸) |
+| 20 | 貼上之既有邊界(外審 terra 2026-10-28 讀碼指出,本輪未實測、未改):①自置頂/置底列之儲存格按 Ctrl+V,keydown 之 `rowIndex` 為釘選列索引,pasteText 以之當主列畫面索引,貼入同索引之普通列;②左右固定欄同時存在時,固定欄分區以單一旗標處理,從某固定欄貼多欄可能跳到另一側固定欄;③未傳起點欄且畫面首欄為隱藏或固定欄時,預設起點在隱藏/固定判斷之後才指定,整批不貼;④(已修正,見 R32:key 為字面鍵名,ag-grid 亦以字面鍵讀寫;原載:field 含點〔巢狀路徑〕時 ag-grid 讀巢狀值而貼上寫入字面鍵);⑤(已修正,見 R30;原載:貼上資料不等長時,短列缺欄寫成 undefined,首列較短時後續列多餘欄被截.成因:欄數上限取自首列 `size(dataPaste[0])`,且寫入前不核對該列之欄數;同一段另因解析時去空白、捨空列而使首欄空白、空白列之資料錯位,一併於 R30 修正);⑥`rows` 內多列為同一物件時 transaction 重複命中第一個節點;⑦kpColSpan 逐列跨欄時,被跨度蓋住之欄(畫面無該列之儲存格)仍會被寫入(未實測) | 外審 terra;①②③⑤為讀碼確認 | 既有行為,與 editable 無涉(①之判斷對象與寫入對象同為普通列,無回歸) |
 | 21 | (已修正,2026-12-15 ag157,見 R23 規則 5、6;原載:filterall 生效時列拖曳,`opt.rows` 被寫成顯示中之子集,被 filterall 隱藏之列從 `opt.rows` 消失)——改為 filterall 非空時以 `suppressRowDrag` 關閉列拖曳(把手隱藏、清空後恢復),拖曳開始後 filterall 才變非空者放開時不寫回、不觸發 `rowDragChange`(`rowDragEnd`、`rowDragLeave` 照常) | 2026-10-28 agv-run03 實測;修前 e2e-rowDragFilter RF1(3 個可見把手)、RF2、RF3(`rowDragChange` 仍觸發)紅,修後綠 | 已解除;行為決定(隱藏列之放置規則)改為不允許在 filterall 生效時拖曳,不需放置規則 |
 | 22 | (已修正,2026-12-15 ag157,見 R23 規則 7;原載:`rowDragChange` 回呼內同步呼叫 `pasteText`,取到舊 `vo.rows` 並以之回寫 `opt.rows` 而把拖曳後列序覆寫回舊序;`downloadData` 讀 `vo.rows` 亦得舊列序)——改為寫回後 `vo.rows = rowsFull`,回呼內同步所見皆為新列序 | 2026-10-28 agv-run03 實測;修前 e2e-rowDragFilter RS1、RS2、RS3 紅,修後綠(`rowsChange`、ag-grid `rowDataUpdated` 各仍 1 次) | 已解除,呼叫端不需改於 `$nextTick` 呼叫 |
 | 23 | (已修正,2026-12-15 ag157,見 R29;原載:置頂/置底列只於表格就緒與儲存格值變更(僅置底)時重算,列拖曳等其餘改變途徑不重算而過時)——改為單一函數 `syncRowsPinn` 於 17 條改變途徑重算(逐格實測見 R29) | 修前實測(探測腳本逐途徑 × 置頂/置底):17 途徑中 16 途徑至少一側過時,僅 filterall 改變本即正確;e2e-pinnedRows 修前 19 紅 1 綠(PN18)、修後 20 綠 | 已解除;就地改列內欄位值而無通知者(PN6)為已知不修,見 R29 |
@@ -74,3 +74,13 @@ npm 最新為 2.1.5(2026-10-06 查).版本欄為該提交時 package.json 之值
 | 晚於 2.1.105 | 新增 `downloadData`、`downloadDisplayData` 之 `opt.kpColumnFormat`:以欄位 key 指定各欄於 Excel 之儲存格格式(如 `'@'` 為文字);未給者輸出不變 | 新增選項 | R31 |
 | 晚於 2.1.105 | 下載之 `opt.funGetKeysHook` 回傳含 Infinity、-Infinity 者改為同步拋錯(原照常產檔而其後各欄之資料左移一欄) | 修正、破壞性 | R15 |
 | 晚於 2.1.107 | **可見行為(儲存格文字)**:預設呈現之儲存格一律顯示為文字,資料值與 kpCellFormat 回傳值照原文顯示(與 cell-tooltip 之後備路徑一致);須顯示元素者改用 cell-render slot | 修正、破壞性 | R06 |
+| 晚於 2.1.108 | **filterall**:改為逐欄比對畫面顯示之文字,任一欄命中即保留(原把各欄之值接成一段文字比對,跨兩欄亦命中);只比對 `opt.keys` 內之欄位(原比對列之全部鍵);有 kpCellFormat 者以格式化後之文字比對(原以原值);陣列為任一關鍵字;數字以其文字比對,其餘無效值視同未給(原非字串者使全部列不顯示,且 `filterChange` 之 isFilter 與實際過濾不一致) | 修正、破壞性 | R33 |
+| 晚於 2.1.108 | **欄位 key 為字面鍵名**:含 `.` 之 key 讀寫列之同名鍵(原顯示、編輯、排序解析為巢狀路徑,貼上、下載、上傳各異);與物件內建成員同名之 key 視同一般欄位;key 重複者 slot 之 `key` 與 getDisplayDataKeys 為原 key(原第二欄為 `<key>_1`) | 修正、破壞性 | R32 |
+| 晚於 2.1.108 | `defHeadFilterType`、`kpHeadFilterType` 移除 `'set'`;無效值依序改用 `defHeadFilterType`、`'num'` 並提示(原 kpHeadFilterType 之無效值由 ag-grid 依資料型別決定) | 移除、破壞性 | R36 |
+| 晚於 2.1.108 | showKeys 之結果於與欄位顯示無關之設定變更後保留(原任何 opt 變更皆還原為 opt 之設定);`keys` 或 `kpHeadHide` 內容改變時以新設定為準 | 修正、可見行為 | R35 |
+| 晚於 2.1.108 | `defHeadMinWidth`、`defHeadMaxWidth`、`kpHeadWidth` 接受 0 以上之有限數值與數字字串,其餘視為未給;`kpColSpan` 函數之回傳值非 1 以上之整數者為 1(原小數取整) | 修正、可見行為 | R36 |
+| 晚於 2.1.108 | 鍵盤貼上只採用發生於本表格內者;macOS 之 Cmd+V 亦可貼上(原僅 Ctrl+V) | 修正、可見行為 | R13 |
+| 晚於 2.1.108 | uploadData 完成時表格已套用新列(原 opt 未經響應式處理者,完成當下讀到上傳前之列) | 修正 | R17 |
+| 晚於 2.1.108 | 提示不再使用全域名稱與行內事件屬性;內容隨儲存格回收 | 修正 | R34 |
+| 晚於 2.1.108 | BigInt 之儲存格文字為十進位文字(原為空白) | 修正、可見行為 | R06 |
+| 晚於 2.1.108 | 儲存格編輯後不再出現一幀空白列;銷毀元件時取消未執行之去抖動任務 | 修正 | R36 |

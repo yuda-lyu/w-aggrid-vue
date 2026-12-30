@@ -61,7 +61,7 @@ export default {
                     'model': 400,
                     //'price':null,
                 },
-                kpHeadFilterType: { //default: num (num,text,time,set)
+                kpHeadFilterType: { //default: num (num,text,time)
                     'make': 'text',
                     'model': 'text',
                     'price': 'num',

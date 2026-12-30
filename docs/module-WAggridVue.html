@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#pasteText">pasteText</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li><li><a href="global.html#parsePasteText">parsePasteText</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#pasteText">pasteText</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#cvWidth">cvWidth</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getOwn">getOwn</a></li><li><a href="global.html#getRowValue">getRowValue</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li><li><a href="global.html#parsePasteText">parsePasteText</a></li><li><a href="global.html#setRowValue">setRowValue</a></li></ul>
     
 </nav>
 
@@ -83,7 +83,7 @@
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys</td>
+        <td>輸入資料各欄位keys，為列物件之字面鍵名：含「.」者(例如'a.b')即讀寫列之'a.b'鍵，不解析為巢狀路徑；各kp對照表與列數據皆只認自有鍵，key與物件內建成員同名(例如'constructor')時同一般欄位，列無該鍵時顯示為空白。元件內部使用其副本，不改動給予之陣列。【破壞性變更】版本晚於2.1.108：含「.」之key原以巢狀路徑取值，改為字面鍵名</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -101,19 +101,19 @@
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最小寬度數字，預設為null</td>
+        <td>輸入cell預設最小寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘(負值、Infinity、NaN等)視為未給予，預設為null</td>
     </tr><tr>
         <td><code>opt.defHeadMaxWidth</code></td>
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最大寬度數字，預設為null</td>
+        <td>輸入cell預設最大寬度數字，有效值同opt.defHeadMinWidth，預設為null</td>
     </tr><tr>
         <td><code>opt.kpHeadWidth</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之寬度物件，預設各key值為undefined</td>
+        <td>輸入key對應cell之寬度物件，各值之有效值同opt.defHeadMinWidth，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defHeadAlignH</code></td>
         <td>String</td>
@@ -143,7 +143,7 @@
         <td>function|String</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null</td>
+        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null；'auto'之規則(同w-component-vue之autoComparator)：由小至大依序為空值(null、undefined、空字串、NaN)、數值與數字字串(依數值大小，Infinity大於全部有限數)、其餘字串(先比長度，短者在前，相同者再依文字)、Date(依時刻)；含千分位符號之'1,200'非數字字串，含組合字元者依其字元數，兩者皆依字串規則排序，須依數值排序者請給予數值並以opt.kpCellFormat顯示千分位</td>
     </tr><tr>
         <td><code>opt.kpHeadSortMethod</code></td>
         <td>Object</td>
@@ -173,13 +173,13 @@
         <td>String</td>
         <td><code>'num'</code></td>
         <td>No</td>
-        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'、'set'，預設為'num'</td>
+        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'。【破壞性變更】版本晚於2.1.108：移除'set'(所用之ag-grid社群版不含該過濾器，表頭只有無法輸入之過濾框)</td>
     </tr><tr>
         <td><code>opt.kpHeadFilterType</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'、'set'，預設各key值為'num'</td>
+        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType</td>
     </tr><tr>
         <td><code>opt.defHeadDrag</code></td>
         <td>Boolean</td>
@@ -209,7 +209,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，預設各key值為false</td>
+        <td>輸入key對應head是否隱藏物件，預設各key值為false；以showKeys方法改變顯示之欄後，其後opt之變更中本物件與opt.keys之內容皆未變者保留showKeys之結果，任一內容改變時以新設定為準</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
@@ -221,7 +221,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall非空字串時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為非空者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)</td>
+        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall含有效關鍵字時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為有效者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)</td>
     </tr><tr>
         <td><code>opt.genRowsPinnTop</code></td>
         <td>function</td>
@@ -245,7 +245,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col span之物件，可設定各key欄之col span，預設各key值為undefined</td>
+        <td>輸入key對應col span之物件，各key值為函數，簽名為(value, key, row, params)，回傳該儲存格合併之欄數，須為1以上之整數或其數字字串，其餘視為1(不合併)，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -269,7 +269,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之是否可編輯物件，各key值可為布林值或函數，預設各key值為defCellEditable；值原樣指給ag-grid之colDef.editable，故語意同ag-grid：布林值代表整欄是否可編輯，函數簽名為(params)=>boolean，params同ag-grid之EditableCallbackParams(含node、data、column、colDef、api、context)，對每個儲存格逐列求值，回傳true代表該儲存格可編輯(可據以做到逐列唯讀)，其他型態(非布林值非函數)視為不可編輯；ag-grid之雙擊、F2、鍵入編輯與元件之貼上(Ctrl+V、pasteText)皆依同一判斷，貼上時唯讀之儲存格略過不寫入(其餘儲存格照寫，欄位索引照常遞增)，各儲存格之判斷皆於元件寫入前完成(同一次貼上先寫入之儲存格不影響後面儲存格之判斷)，函數須無副作用；貼上時函數若拋錯，該儲存格視為不可編輯並略過(不使整批貼上失敗)，同一次貼上同一欄於console以`[w-aggrid-vue] pasteText: kpCellEditable[key] threw, ...`說明一次；以鍵盤Ctrl+V自編輯器開啟中之儲存格貼上時，編輯器會先提交瀏覽器原生貼入之文字，函數看到的是提交後之資料</td>
+        <td>輸入key對應cell之是否可編輯物件，各key值可為布林值或函數，預設各key值為defCellEditable；值原樣指給ag-grid之colDef.editable，故語意同ag-grid：布林值代表整欄是否可編輯，函數簽名為(params)=>boolean，params同ag-grid之EditableCallbackParams(含node、data、column、colDef、api、context)，對每個儲存格逐列求值，回傳true代表該儲存格可編輯(可據以做到逐列唯讀)，其他型態(非布林值非函數)視為不可編輯；ag-grid之雙擊、F2、鍵入編輯與元件之貼上(Ctrl+V或macOS之Cmd+V、pasteText)皆依同一判斷，貼上時唯讀之儲存格略過不寫入(其餘儲存格照寫，欄位索引照常遞增)，各儲存格之判斷皆於元件寫入前完成(同一次貼上先寫入之儲存格不影響後面儲存格之判斷)，函數須無副作用；貼上時函數若拋錯，該儲存格視為不可編輯並略過(不使整批貼上失敗)，同一次貼上同一欄於console以`[w-aggrid-vue] pasteText: kpCellEditable[key] threw, ...`說明一次；以鍵盤Ctrl+V自編輯器開啟中之儲存格貼上時，編輯器會先提交瀏覽器原生貼入之文字，函數看到的是提交後之資料</td>
     </tr><tr>
         <td><code>opt.kpCellFormat</code></td>
         <td>Object</td>
@@ -404,10 +404,10 @@
         <td>表格高度，單位為px，預設300</td>
     </tr><tr>
         <td><code>filterall</code></td>
-        <td>String</td>
+        <td>String|Number|Array</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之字串，預設為''</td>
+        <td>輸入對全表數據進行過濾之關鍵字，逐列以opt.keys各欄(含隱藏欄，不含不在opt.keys內之欄位)之顯示文字(同畫面，有opt.kpCellFormat者為格式化後之文字)逐欄比對，任一欄含有關鍵字即保留該列，區分大小寫，不跨欄比對；數字以其文字比對；給予陣列時任一關鍵字命中即保留；無效之關鍵字(空字串、null、undefined、NaN、布林值、物件)視同未給予，不過濾亦不關閉列拖曳，預設為''。【破壞性變更】版本晚於2.1.108：原以列之全部欄位(含不在opt.keys內者)原值串接為一個字串後比對</td>
     </tr></tbody>
 </table>
 
@@ -475,7 +475,7 @@
         <td>Array</td>
         <td>-</td>
         <td><b>Yes</b></td>
-        <td>輸入資料各欄位keys</td>
+        <td>輸入資料各欄位keys，為列物件之字面鍵名：含「.」者(例如'a.b')即讀寫列之'a.b'鍵，不解析為巢狀路徑；各kp對照表與列數據皆只認自有鍵，key與物件內建成員同名(例如'constructor')時同一般欄位，列無該鍵時顯示為空白。元件內部使用其副本，不改動給予之陣列。【破壞性變更】版本晚於2.1.108：含「.」之key原以巢狀路徑取值，改為字面鍵名</td>
     </tr><tr>
         <td><code>opt.rows</code></td>
         <td>Array</td>
@@ -493,19 +493,19 @@
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最小寬度數字，預設為null</td>
+        <td>輸入cell預設最小寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘(負值、Infinity、NaN等)視為未給予，預設為null</td>
     </tr><tr>
         <td><code>opt.defHeadMaxWidth</code></td>
         <td>Number</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入cell預設最大寬度數字，預設為null</td>
+        <td>輸入cell預設最大寬度數字，有效值同opt.defHeadMinWidth，預設為null</td>
     </tr><tr>
         <td><code>opt.kpHeadWidth</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之寬度物件，預設各key值為undefined</td>
+        <td>輸入key對應cell之寬度物件，各值之有效值同opt.defHeadMinWidth，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defHeadAlignH</code></td>
         <td>String</td>
@@ -535,7 +535,7 @@
         <td>function|String</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null</td>
+        <td>輸入head預設之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null；'auto'之規則(同w-component-vue之autoComparator)：由小至大依序為空值(null、undefined、空字串、NaN)、數值與數字字串(依數值大小，Infinity大於全部有限數)、其餘字串(先比長度，短者在前，相同者再依文字)、Date(依時刻)；含千分位符號之'1,200'非數字字串，含組合字元者依其字元數，兩者皆依字串規則排序，須依數值排序者請給予數值並以opt.kpCellFormat顯示千分位</td>
     </tr><tr>
         <td><code>opt.kpHeadSortMethod</code></td>
         <td>Object</td>
@@ -565,13 +565,13 @@
         <td>String</td>
         <td><code>'num'</code></td>
         <td>No</td>
-        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'、'set'，預設為'num'</td>
+        <td>輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'。【破壞性變更】版本晚於2.1.108：移除'set'(所用之ag-grid社群版不含該過濾器，表頭只有無法輸入之過濾框)</td>
     </tr><tr>
         <td><code>opt.kpHeadFilterType</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'、'set'，預設各key值為'num'</td>
+        <td>輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType</td>
     </tr><tr>
         <td><code>opt.defHeadDrag</code></td>
         <td>Boolean</td>
@@ -601,7 +601,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，預設各key值為false</td>
+        <td>輸入key對應head是否隱藏物件，預設各key值為false；以showKeys方法改變顯示之欄後，其後opt之變更中本物件與opt.keys之內容皆未變者保留showKeys之結果，任一內容改變時以新設定為準</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
@@ -613,7 +613,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall非空字串時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為非空者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)</td>
+        <td>輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall含有效關鍵字時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為有效者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)</td>
     </tr><tr>
         <td><code>opt.genRowsPinnTop</code></td>
         <td>function</td>
@@ -637,7 +637,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應col span之物件，可設定各key欄之col span，預設各key值為undefined</td>
+        <td>輸入key對應col span之物件，各key值為函數，簽名為(value, key, row, params)，回傳該儲存格合併之欄數，須為1以上之整數或其數字字串，其餘視為1(不合併)，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.defCellAlignH</code></td>
         <td>String</td>
@@ -661,7 +661,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之是否可編輯物件，各key值可為布林值或函數，預設各key值為defCellEditable；值原樣指給ag-grid之colDef.editable，故語意同ag-grid：布林值代表整欄是否可編輯，函數簽名為(params)=>boolean，params同ag-grid之EditableCallbackParams(含node、data、column、colDef、api、context)，對每個儲存格逐列求值，回傳true代表該儲存格可編輯(可據以做到逐列唯讀)，其他型態(非布林值非函數)視為不可編輯；ag-grid之雙擊、F2、鍵入編輯與元件之貼上(Ctrl+V、pasteText)皆依同一判斷，貼上時唯讀之儲存格略過不寫入(其餘儲存格照寫，欄位索引照常遞增)，各儲存格之判斷皆於元件寫入前完成(同一次貼上先寫入之儲存格不影響後面儲存格之判斷)，函數須無副作用；貼上時函數若拋錯，該儲存格視為不可編輯並略過(不使整批貼上失敗)，同一次貼上同一欄於console以`[w-aggrid-vue] pasteText: kpCellEditable[key] threw, ...`說明一次；以鍵盤Ctrl+V自編輯器開啟中之儲存格貼上時，編輯器會先提交瀏覽器原生貼入之文字，函數看到的是提交後之資料</td>
+        <td>輸入key對應cell之是否可編輯物件，各key值可為布林值或函數，預設各key值為defCellEditable；值原樣指給ag-grid之colDef.editable，故語意同ag-grid：布林值代表整欄是否可編輯，函數簽名為(params)=>boolean，params同ag-grid之EditableCallbackParams(含node、data、column、colDef、api、context)，對每個儲存格逐列求值，回傳true代表該儲存格可編輯(可據以做到逐列唯讀)，其他型態(非布林值非函數)視為不可編輯；ag-grid之雙擊、F2、鍵入編輯與元件之貼上(Ctrl+V或macOS之Cmd+V、pasteText)皆依同一判斷，貼上時唯讀之儲存格略過不寫入(其餘儲存格照寫，欄位索引照常遞增)，各儲存格之判斷皆於元件寫入前完成(同一次貼上先寫入之儲存格不影響後面儲存格之判斷)，函數須無副作用；貼上時函數若拋錯，該儲存格視為不可編輯並略過(不使整批貼上失敗)，同一次貼上同一欄於console以`[w-aggrid-vue] pasteText: kpCellEditable[key] threw, ...`說明一次；以鍵盤Ctrl+V自編輯器開啟中之儲存格貼上時，編輯器會先提交瀏覽器原生貼入之文字，函數看到的是提交後之資料</td>
     </tr><tr>
         <td><code>opt.kpCellFormat</code></td>
         <td>Object</td>
@@ -796,10 +796,10 @@
         <td>表格高度，單位為px，預設300</td>
     </tr><tr>
         <td><code>filterall</code></td>
-        <td>String</td>
+        <td>String|Number|Array</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之字串，預設為''</td>
+        <td>輸入對全表數據進行過濾之關鍵字，逐列以opt.keys各欄(含隱藏欄，不含不在opt.keys內之欄位)之顯示文字(同畫面，有opt.kpCellFormat者為格式化後之文字)逐欄比對，任一欄含有關鍵字即保留該列，區分大小寫，不跨欄比對；數字以其文字比對；給予陣列時任一關鍵字命中即保留；無效之關鍵字(空字串、null、undefined、NaN、布林值、物件)視同未給予，不過濾亦不關閉列拖曳，預設為''。【破壞性變更】版本晚於2.1.108：原以列之全部欄位(含不在opt.keys內者)原值串接為一個字串後比對</td>
     </tr></tbody>
 </table>
 
@@ -939,7 +939,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3686">line 3686</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3779">line 3779</a>
     </li></ul></dd>
     
 
@@ -1454,7 +1454,7 @@
 
         
 <div class="param-desc">
-    <p>回傳下載內容之二維陣列(opt.funGetMatHook處理後)，未經opt.funGetMatHook改寫之儲存格中null為空字串、布林值為'true'或'false'、物件與陣列為JSON字串</p>
+    <p>回傳下載內容之二維陣列(opt.funGetMatHook處理後)，未經opt.funGetMatHook改寫之儲存格中null與undefined為空字串、數值與字串原樣、布林值為'true'或'false'、NaN與±Infinity為同名字串('NaN'、'Infinity'、'-Infinity')、Date為不帶引號之ISO 8601字串(UTC，例'1970-01-01T00:00:00.000Z')、物件與陣列為JSON字串</p>
 </div>
 
 
@@ -1498,7 +1498,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3649">line 3649</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3742">line 3742</a>
     </li></ul></dd>
     
 
@@ -1700,16 +1700,16 @@
 <dl class="details">
     
     <dt class="tag-description">Description:</dt>
-    <dd class="tag-description"><ul class="dummy"><li><p>將試算表(Excel等)複製儲存格所得之純文字貼至表格，以鍵盤Ctrl+V貼上時亦由本函數處理；須表格存在，元件或ag-grid銷毀後呼叫會拋錯</p>
+    <dd class="tag-description"><ul class="dummy"><li><p>將試算表(Excel等)複製儲存格所得之純文字貼至表格，以鍵盤Ctrl+V(macOS為Cmd+V)貼上時亦由本函數處理，鍵盤貼上只採用發生於本表格內(含編輯中之儲存格)者；須表格存在，元件或ag-grid銷毀後呼叫會拋錯</p>
 <p>文字之解析：列分隔為\r\n、\n、\r皆可，欄分隔為\t，各列欄數可不同；結尾恰一個列分隔不算一列，其餘空白列、空白儲存格與儲存格之頭尾空白皆保留；以&quot;起首且有成對之結尾&quot;，引號內含列分隔或\t之儲存格，去除外層引號並將&quot;&quot;還原為&quot;，其餘儲存格之&quot;照原文；text非字串或為空字串時不變更任何儲存格</p>
-<p>寫入：自起點格依畫面之列序與欄序(略過隱藏欄；起點在固定欄時只貼至固定欄，否則只貼至非固定欄)逐格寫入，空白儲存格寫入空字串，即清除該格原值；某列沒有給予之欄不變更；整列空白之列，複製多欄者各欄皆清除(該列仍有\t)，沒有\t者只有一個空白儲存格，只清除起點欄；沒有可寫入之儲存格時不更新表格；超出表格之列與欄略過；不可編輯之儲存格(opt.kpCellEditable)略過；值一律以字串寫入，不依原值型別轉換</p>
+<p>寫入：自起點格依畫面之列序與欄序(略過隱藏欄；起點在固定欄時只貼至固定欄，否則只貼至非固定欄)逐格寫入，空白儲存格寫入空字串，即清除該格原值；某列沒有給予之欄不變更；整列空白之列，複製多欄者各欄皆清除(該列仍有\t)，沒有\t者只有一個空白儲存格，只清除起點欄；沒有可寫入之儲存格時不更新表格；超出表格之列與欄略過；不可編輯之儲存格(opt.kpCellEditable)略過；opt.keys內重複之key只寫入其第一欄；值一律以字串寫入，不依原值型別轉換</p>
 <p>2.1.103(含)以前會先去除全文與各列之頭尾空白(含\t)並捨棄空白列，致首欄空白之列左移一欄、列尾之空白儲存格不變更、空白列之後各列上移，且以首列之欄數為全部列之欄數；其後版本依上述規則</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line2150">line 2150</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line2257">line 2257</a>
     </li></ul></dd>
     
 
@@ -1965,13 +1965,13 @@
     
     <dt class="tag-description">Description:</dt>
     <dd class="tag-description"><ul class="dummy"><li><p>開啟上傳視窗讀取Excel檔案，並以其數據取代或附加於表格數據</p>
-<p>須於使用者操作(例如點擊)之事件處理函數內呼叫，否則瀏覽器不開啟選檔視窗，回傳之Promise亦不會結束。讀檔規則：讀取.xlsx之指定分頁，首列為表頭，表頭須與opt.keys完全相同(含大小寫與空白)或經表格之opt.kpConvertKeysWhenUploadData轉換，空表頭之欄略過，表頭重複或轉換後同名時後者覆蓋；整列皆無值之列略過，含空字串儲存格之列或只有無表頭欄有值之列讀為空白列；值一律讀為字串，日期儲存格讀為'YYYY-MM-DDTHH:mm:ss.SSS'(即Excel儲存格之年月日時分秒，不含時區，與執行環境時區無關)，日期型之表頭亦同。寫入時只保留opt.keys之欄，缺欄之值為空字串；個別空白列照常寫入，全部列皆空白時拒絕；附加模式會重建既有之列物件。多次呼叫時依完成先後寫入，後完成者覆蓋。上傳屬程式化之整表資料取代或附加，不受opt.kpCellEditable約束(kpCellEditable只約束使用者之互動編輯，如雙擊、F2、鍵入與貼上)，不可編輯之欄與列同樣會被寫入</p></li></ul></dd>
+<p>須於使用者操作(例如點擊)之事件處理函數內呼叫，否則瀏覽器不開啟選檔視窗，回傳之Promise亦不會結束。讀檔規則：讀取.xlsx之指定分頁，首列為表頭，表頭須與opt.keys完全相同(含大小寫與空白)或經表格之opt.kpConvertKeysWhenUploadData轉換，空表頭之欄略過，表頭重複或轉換後同名時後者覆蓋；整列皆無值之列略過，含空字串儲存格之列或只有無表頭欄有值之列讀為空白列；值一律讀為字串，日期儲存格讀為'YYYY-MM-DDTHH:mm:ss.SSS'(即Excel儲存格之年月日時分秒，不含時區，與執行環境時區無關)，日期型之表頭亦同。寫入時只保留opt.keys之欄，缺欄之值為空字串；個別空白列照常寫入，全部列皆空白時拒絕；附加模式會重建既有之列物件。多次呼叫時各次獨立完成，依完成先後寫入，後完成者覆蓋，故宜於前一次結束後才再呼叫。上傳屬程式化之整表資料取代或附加，不受opt.kpCellEditable約束(kpCellEditable只約束使用者之互動編輯，如雙擊、F2、鍵入與貼上)，不可編輯之欄與列同樣會被寫入</p></li></ul></dd>
     
 
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3706">line 3706</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3799">line 3799</a>
     </li></ul></dd>
     
 
@@ -2259,7 +2259,7 @@
 
         
 <div class="param-desc">
-    <p>回傳Promise，resolve回傳上傳後之表格數據陣列，與opt.rows為同一陣列，resolve時表格已更新，opt.rowsChange於其後觸發；reject時本方法不寫入表格數據(beforeUpload自身對外之改動不回復)，亦不觸發opt.rowsChange。reject之值：本方法產生者為錯誤物件{ msg, err }，msg為下列代碼，err為說明(除'no file'、'can not read excel'與'can not read file'外皆以'[w-aggrid-vue] uploadData: '為前綴)：使用者於選檔視窗取消時msg為'no file'、err為'file selection was canceled'，此時未呼叫beforeUpload，呼叫端可依msg判斷為取消而不提示；選檔或讀取檔案失敗(例如檔案過大)時msg為'can not read file'、err為wsemi之錯誤物件；無法讀取Excel時msg為'can not read excel'；指定之分頁不存在時msg為'can not get data from sheet'；beforeUpload回傳值不合約定時msg為'invalid beforeUpload return'；無可寫入之列或全部列於opt.keys之值皆為空時msg為'no data'，呼叫端可視為無作為；無任一列有opt.keys之值時(例如首列非表頭、表頭與opt.keys不符、讀到隱藏分頁)msg為'no matching keys'。beforeUpload自身拋錯或reject時，其錯誤原樣reject且保持參照</p>
+    <p>回傳Promise，resolve回傳上傳後之表格數據陣列，與opt.rows為同一陣列，resolve時表格已更新，隨即呼叫pasteText、downloadDisplayData、uploadData等皆以新數據為準，opt.rowsChange於其後觸發；reject時本方法不寫入表格數據(beforeUpload自身對外之改動不回復)，亦不觸發opt.rowsChange。reject之值：本方法產生者為錯誤物件{ msg, err }，msg為下列代碼，err為說明(除'no file'、'can not read excel'與'can not read file'外皆以'[w-aggrid-vue] uploadData: '為前綴)：使用者於選檔視窗取消時msg為'no file'、err為'file selection was canceled'，此時未呼叫beforeUpload，呼叫端可依msg判斷為取消而不提示；選檔或讀取檔案失敗(例如檔案過大)時msg為'can not read file'、err為wsemi之錯誤物件；無法讀取Excel時msg為'can not read excel'；指定之分頁不存在時msg為'can not get data from sheet'；beforeUpload回傳值不合約定時msg為'invalid beforeUpload return'；無可寫入之列或全部列於opt.keys之值皆為空時msg為'no data'，呼叫端可視為無作為；無任一列有opt.keys之值時(例如首列非表頭、表頭與opt.keys不符、讀到隱藏分頁)msg為'no matching keys'。beforeUpload自身拋錯或reject時，其錯誤原樣reject且保持參照</p>
 </div>
 
 
@@ -2301,7 +2301,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Tue Dec 29 2026 07:27:16 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 30 2026 14:58:28 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

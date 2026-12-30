@@ -4,7 +4,7 @@
 //  ③真滑鼠單擊起點儲存格(取得焦點; 可編輯格 singleClickEdit 會開編輯器, 多數案例按 Escape 離開編輯器而保留焦點, PT15 不離開)
 //  ④剪貼簿為 Tab/換行分隔之文字(headless 瀏覽器之剪貼簿與作業系統隔離, 授權後以頁面剪貼簿 API 寫入, 屬 setup) ⑤真鍵盤 Ctrl+V
 //  ⑥觀察: 畫面各欄儲存格文字(主)、宿主 opt.rows(同步更新)、元件數據(getNowData)、console 提示與 pageerror
-//觸發貼上之入口: 只有 agCellKeyDown(Ctrl+KeyV); 元件不處理 Cmd+V(Mac)、Shift+Insert、瀏覽器選單之貼上(它們只更新暫存之文字而不執行貼上), 亦無貼上按鈕, 故無其他入口可測
+//觸發貼上之入口: 只有 agCellKeyDown(Ctrl+KeyV 與 Cmd+KeyV, 後者由 e2e-pasteUploadSync 之 PS4 驗); 元件不處理 Shift+Insert、瀏覽器選單之貼上(它們只更新暫存之文字而不執行貼上), 亦無貼上按鈕, 故無其他入口可測
 //宿主按鈕呼叫元件方法 pasteText 之路徑(未走鍵盤)屬程式契約, 由 api-pasteText 之 PA1–PA4 驗; 布林型 kpCellEditable 之使用者貼上由 e2e-pasteText 之 PT1–PT4 驗; 本檔一律走真鍵盤
 //標準圖: 本套件未產製標準圖(規則帳本 7.4/9, 待使用者裁示), 本檔不新增; 視覺面以畫面儲存格文字之語意斷言代替
 import assert from 'assert'
@@ -14,7 +14,7 @@ import { waitGridIdle, waitUntilExist } from './tools/e2eLib.mjs'
 //row, 宿主頁 mkRows 產生之列: ro(唯讀旗標)、boom(拋錯旗標)不在 keys 內, 只供 editable 函數判斷, 故 opt.rows 含之
 let row = (i, o = {}) => Object.assign({ a: 'a' + i, b: 'b' + i, c: 'c' + i, d: 'd' + i, ro: false, boom: false }, o)
 //now, getNowData 之列(只含 keys; 宿主列沒有之欄位不列入)
-let now = (rows) => rows.map((r) => Object.fromEntries(['a', 'b', 'c', 'd'].filter((k) => k in r).map((k) => [k, r[k]])))
+let now = (rows) => rows.map((r) => Object.fromEntries(['a', 'b', 'c', 'd', 'tag'].filter((k) => k in r).map((k) => [k, r[k]])))
 
 //agEditable, ag-grid 自身對某儲存格之可編輯判斷(column.isCellEditable), 供對照
 let agEditable = (page, key, colId, nodeId) => page.evaluate(({ k, c, n }) => {
@@ -199,10 +199,10 @@ let cases = [
         screen: { a: ['1', '4'], b: ['2', 'b2'], c: ['3', '6'] },
         nowInds: [1, 2]
     },
-    //R22.6 keys 重複時第二欄 colId 為 a_1(與其讀取之 field a 不同), 寫入以 colId 為資料鍵會新增 a_1 屬性; 同修前, 該欄略過(索引照常遞增)
+    //R22.6 keys 重複時各欄讀取同一鍵, 只貼至該 key 之第一欄, 其後同 key 之欄(欄 id 為 a_1)略過(索引照常遞增), 亦不得以欄 id 為資料鍵而新增 a_1 屬性
     {
         id: 'PT17_dupKeys',
-        title: 'keys 為 a、a、c:貼 3 個值,第二個 a(colId a_1)略過、不新增 a_1 屬性,第 3 個值落在 c',
+        title: 'keys 為 a、a、c:貼 3 個值,第二個 a(欄 id a_1)略過、不新增 a_1 屬性,第 3 個值落在 c',
         sel: '#e11',
         start: [0, 'a'],
         text: '1\t2\t3',

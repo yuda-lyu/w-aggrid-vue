@@ -1,4 +1,4 @@
-import get from 'lodash-es/get.js'
+import getOwn from '../js/getOwn.mjs'
 
 
 let en = {
@@ -903,7 +903,7 @@ let kp = {
 
 
 /**
- * 基於指定語系取得指定鍵值
+ * 基於指定語系取得指定鍵值，鍵為字面鍵名(不解析為路徑)，語系或鍵不在字典內時回傳預設值
  *
  * @param {String} lang 輸入語系字串
  * @param {String} key 輸入指定鍵字串
@@ -912,7 +912,7 @@ let kp = {
  */
 function getLangText(lang, key, def = '') {
     lang = lang.toLowerCase()
-    let r = get(kp, `${lang}.${key}`, def)
+    let r = getOwn(getOwn(kp, lang), key, def)
     return r
 }
 

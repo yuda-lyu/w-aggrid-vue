@@ -30,6 +30,7 @@
 - **以 `vm.runInNewContext` 讀入之 fixture**,其物件原型屬另一個 realm,`assert.deepStrictEqual` 會因原型不同判為不等;以 `JSON.parse(JSON.stringify(...))` 轉回本 realm(`loadFixtureData`).
 - **範例頁於掛載時就可能下載**:download 事件之收集要在 `page.goto` 之前掛上(`openPage` 之 `ctx.downloads`),在點擊時才掛會漏掉.
 - **自帶計時器之範例**(數秒後才改數據):`waitGridIdle` 會一路等到最終狀態而錯過中間狀態;要觀察中間狀態時開頁只等首批儲存格(`openPage` 之 `idle: false`),再以偵測等待各狀態.
+- **開頁時須至少有一個表格**(2026-12-30):`openPage`、`openMount` 以 `waitGridIdle` 等表格靜止,頁面沒有任何表格者等到逾時(30 秒)才失敗,訊息只說「表格仍未靜止」.要在開頁後才掛載受測表格者,先放一個一般表格.新增之案定稿前先單獨執行一次,不留到全套才首跑:全套一次約 20～40 分,為一個寫錯之測試須整個重跑.
 - **範例頁之標題**:`.bkh` 之 innerText 含「example code」等按鈕文字,取第一行才是標題.
 - **元件銷毀後之情境**:掛載後隨即 `$parent.$destroy()`,掛載時排定之非同步工作(過濾事件)會在銷毀後才執行,其 console 訊息落在呼叫之後;宿主頁之處理函數於呼叫後再等約 300ms 才寫結果,訊息才收得到.
 
@@ -101,9 +102,18 @@
 - **`api.destroy()` 後**:`$refs.agv.api` 仍在,`isDestroyed()` 為 true,其餘方法被換成「console.warn 後回 undefined」;判斷表格可用要同時看 null 與 `isDestroyed()`.
 - `uploadData` resolve 時表格已更新,`opt.rowsChange` 於其後觸發;resolve 之陣列即 `opt.rows` 本身.
 
+- **ag-grid 之 colId 不等於欄位 key**(2026-12-30 實測,31.3.4):key 重複之第二欄,以及 key 與 `Object.prototype` 成員同名者(`constructor`、`toString` 等),colId 為 `<key>_1`.由 key 找欄、由欄取 key 一律經 `colDef.field`;`getFilterModel`、`applyColumnState` 以 colId 為鍵,須先由欄取得 colId.
+- **給 `valueGetter` 之欄 ag-grid 不推斷資料型別**(同上實測):編輯器與過濾器因此不同,故只給不得不給之欄.`suppressFieldDotNotation` 使含「.」之 field 為字面鍵.
+- **`redrawRows` 之後該幀儲存格為空**:內容由 ag-grid 排至下一幀填入;要同一幀填好,於其後呼叫 `flushAllAnimationFrames`.逐幀記錄(`requestAnimationFrame` 內讀儲存格文字)才看得到,等靜止後再驗之測試看不到.
+- **給 ag-grid 新的列陣列即重新載入並觸發 rowsChange**:computed 每次回傳新陣列時,使用端於 rowsChange 內重繪並給新 opt 者會無限循環;結果未變即回傳同一陣列.
+- **儲存格渲染組件於值更新、開始編輯時亦會銷毀**,不等於該格被回收;在 `beforeDestroy` 清除掛於儲存格元素上之東西前,先判斷是否已由新組件取代或正在編輯.
+- **`domTooltip` 於內容為空字串時改取元素自身之 HTML**:沒有內容者不要呼叫.
+
 ## 4. 下載與上傳路徑之契約
 
 已移至 `sgud/rule/rulebook.md`(R01–R04、R12–R17,含站點、盤點指令與測試格表),本檔不重複記載.當時之分析檔(`tmp/dl-修正-全盤.md`、`tmp/ul-修正-全盤.md`)可能已清除.
+
+- **修「完成後立即讀到舊資料」要分 opt 是否經 Vue 響應式處理兩種測**(2026-12-30,uploadData):使用端以計算屬性或模板內之物件(未在 `data` 內)給 opt 時,寫回 `opt.rows` 不會通知元件;只測響應式者修前即綠,會誤判為不成立.
 
 ## 5. 下游 w-table-vue 之連動
 

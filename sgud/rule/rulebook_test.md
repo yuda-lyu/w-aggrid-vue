@@ -8,7 +8,7 @@
 
 - `npm test`(package.json 既有之 `mocha --parallel "test/*.test.mjs" --timeout 180000`,不改).單檔 `npx mocha test/<檔>.test.mjs --reporter spec --timeout 180000`,單格另加 `--grep "<代號>"`.
 - 測試對象為本地 `dist/w-aggrid-vue.umd.js`(宿主頁以 file:// 載入 `../../dist/` 與 `../../node_modules/vue/dist/vue.min.js`;範例頁之 CDN 改路由至本機):**改 src 後須先 `node toolg/gDistRollupComps.mjs`**.
-- **自 src 打包之測試檔**:e2e-pasteText、e2e-download-extended、api-consoleNoValues 於 `before` 以 `test/tools/srcDist.mjs` 之 `buildSrcDist`(同發布之打包設定)自 `src/components` 打包至各自之 `test/_tmp/<測試檔名>/`,測完即刪,不受專案 `dist/` 是否已重建影響.環境變數 `E2E_DIST_DIR` 給一個含 `w-aggrid-vue.umd.js` 之資料夾時,全部經 `openPage` 開啟之頁改用該檔(上列各檔亦不再打包),供修前版、變異版與未重建 dist 時之驗證:`E2E_DIST_DIR=<資料夾> npx mocha test/<檔>.test.mjs --timeout 180000`.
+- **自 src 打包之測試檔**:e2e-pasteText、e2e-download-extended、api-consoleNoValues、e2e-ownKeys、e2e-filterall、e2e-tooltip、e2e-optKeep、e2e-pasteUploadSync 於 `before` 以 `test/tools/srcDist.mjs` 之 `buildSrcDist`(同發布之打包設定)自 `src/components` 打包至各自之 `test/_tmp/<測試檔名>/`,測完即刪,不受專案 `dist/` 是否已重建影響.環境變數 `E2E_DIST_DIR` 給一個含 `w-aggrid-vue.umd.js` 之資料夾時,全部經 `openPage` 開啟之頁改用該檔(上列各檔亦不再打包),供修前版、變異版與未重建 dist 時之驗證:`E2E_DIST_DIR=<資料夾> npx mocha test/<檔>.test.mjs --timeout 180000`.
 - 新增之格須先在修正前之 dist 跑一次:「修」之格紅、「保留」之格綠,才證明測得到缺陷(2026-10-07 之 74 格紅、153 格綠即如此驗過;其後補之 PB1 以 HEAD 之 dist 驗紅).
 - **改動範圍 → e2e 檔**(主控共通守則 12:非最末輪只跑受影響者;改到共用基礎〔`test/tools`、樣式區、建置設定〕即擴大):
 
@@ -16,11 +16,16 @@
 |---|---|
 | 樣式區 `<style>`(版面、捲軸、焦點框) | e2e-invisibleScrollbar(R27)、e2e-headerscroll(R21)、e2e-focus(R09)、e2e-display-*、e2e-overlay、e2e-rowDrag、e2e-pasteText、e2e-pasteEditable、e2e-examples-*;幾何有共用變動時全套 |
 | 下載、上傳方法 | e2e-download-*、e2e-upload-matrix、e2e-lifecycle、e2e-showKeys、unit-hucre-limits、e2e-examples-download、e2e-examples-upload |
+| 欄位 key 之查找(`getOwn`、`getRowValue`、`setRowValue`、任何以變數 key 取值之站點) | unit-ownKeys、e2e-ownKeys、unit-getLangText,另依站點所在功能跑其既有檔 |
+| 提示(cell-tooltip、head-tooltip) | e2e-tooltip、e2e-display-slots |
+| `changeOpt`、`keys2columns`、`showKeys`、`refresh` | e2e-optKeep、e2e-showKeys、e2e-ownKeys、e2e-kpCellFormat、e2e-lifecycle |
+| filterall | e2e-filterall、unit-ownKeys、e2e-rowDragFilter、e2e-overlay、e2e-pasteEditable |
 | 過濾、覆蓋層、localeText | e2e-filters、e2e-overlay、api-localeText、unit-getLangText、e2e-examples-overlay |
 | 診斷輸出(console;任何 `logUseDefault`、`logUseDefaultOpt`、`logErr`、`logFixed`、`diagOf` 之改動;新增或改動任一 console 站點) | unit-diagSites、api-consoleNoValues、e2e-consoleNoValues,另依站點所在功能跑其既有格:e2e-showKeys、e2e-upload-matrix、e2e-download-extended(R01 之 log 斷言)、e2e-overlay、api-localeText(R24、R25)、e2e-display-slots(R10)、e2e-pasteEditable(R22)、e2e-fadeState(R26)、e2e-filters(R20)、e2e-lifecycle(R19);改 `test/pages/consoleNoValues.html` 或 `test/tools/consoleCapture.mjs` 者跑前三者 |
 | 儲存格文字(`cvCellText`、`cvCellTextByParams`) | unit-cellText、e2e-display-objcell、e2e-display-slots、e2e-kpCellFormat |
 | 淡入、`state` | e2e-fadeState、e2e-examples-state |
 | 貼上文字之解析(`src/js/parsePasteText.mjs`) | unit-parsePasteText、e2e-pasteText |
+| 貼上事件之採用範圍、uploadData 之完成時點 | e2e-pasteUploadSync、e2e-pasteText、e2e-upload-matrix |
 | 貼上、列拖曳(含 filterall 與列拖曳之互動、寫回後之 vo.rows 同步、寫回以終止回呼後之 opt.rows 為基準〔R23 規則 8〕、置頂/置底列之重算與 `agReady` 之錯誤保護) | e2e-pasteText、api-pasteText、e2e-pasteEditable、e2e-rowDrag、e2e-rowDragFilter、e2e-rowDragData、unit-rowDragMerge、e2e-pinnedRows |
 | 變異驗證 `.vue` 之接線(`mergeRowDragRows.mjs` 以 mutcheck:`--files src/components/mergeRowDragRows.mjs --test-files test/unit-rowDragMerge.test.mjs`) | `.vue` 不在 mutcheck 範圍,對 dist 之**壓縮執行碼**逐點取代(非 `sourcesContent` 內之原文,見 R23 規則 8),先跑一個必殺之對照變異,跑完核對 dist 雜湊 |
 | 範例(`src/App*.vue`)、`docs/examples`、`test/tools/exampleBuild.mjs` | unit-appExamples、e2e-examples-* |
@@ -47,14 +52,14 @@
 | e2e-lifecycle | e2e | 51 | lifecycle.html | R03、R04、R17、R19 |
 | e2e-pasteText | e2e | 14 | pasteText.html(真滑鼠單擊 + 真鍵盤 Ctrl+V,頁內無貼上按鈕);PT1–PT4 為列序與隱藏、不可編輯欄,PT19–PT27 為空白儲存格、空白列、含換行之儲存格、各列欄數不同、各型別欄位、編輯器開啟中、列數超過表格.**自 src 打包後之檔為受測對象**(見 7.1) | R13、R30 |
 | unit-parsePasteText | unit | 53 | `src/js/parsePasteText.mjs`(node 直接載入,不起瀏覽器):PP1–PP46 與 PP50 逐格、PP47 隨機二維陣列依試算表寫法編碼後對拍(固定種子)、PP48 四種輸入與 PP49 之 10 萬列時限 | R30 |
-| api-pasteText | api | 4 | pasteTextApi.html(宿主按鈕呼叫公開方法 pasteText) | R13 |
+| api-pasteText | api | 10 | pasteTextApi.html(宿主按鈕呼叫公開方法 pasteText) | R13 |
 | e2e-pasteEditable | e2e | 14 | pasteEditable.html | R22 |
 | e2e-rowDrag | e2e | 9 | rowDrag.html(真滑鼠拖曳列;拖曳 act 抽至共用之 `test/tools/dragLib.mjs`,斷言不變) | R23 |
 | e2e-rowDragFilter | e2e | 10 | rowDragFilter.html(真滑鼠拖曳列、真鍵盤於表頭過濾輸入;拖曳途中改 filterall 或表頭過濾由宿主 vm 方法執行;RF1–RF7、RS1–RS3) | R23(規則 5、6、7) |
 | e2e-rowDragData | e2e | 26 | rowDragData.html(真滑鼠拖曳列 0;拖曳途中之資料變更由宿主 vm 方法於 `afterMove` 掛鉤執行,終止回呼內之變更由 `window.__act` 於回呼內執行;13 情形 RW1–RW13 × End/Leave;每案斷言 `opt.rows` 之物件身分與次序、列數、`rowDragChange` 次數與引數、畫面欄、`rowsChange` 與 ag-grid 載入次數、無 console error) | R23(規則 8) |
 | unit-rowDragMerge | unit | 11 | `src/components/mergeRowDragRows.mjs`(node 直接載入,不起瀏覽器):UM1–UM11 兩邊相同、僅新增、僅移除、增刪並存、無共有、重複(multiset)、空與無效輸入、非物件元素、隨機對拍獨立參考解(固定種子)、10 萬列寬鬆上界、`full` 為子集 | R23(規則 8) |
 | e2e-pinnedRows | e2e | 24 | pinnedRows.html(儲存格編輯、貼上、列拖曳、上傳為真滑鼠鍵盤;其餘改變途徑由宿主 vm 方法執行;計數 `window.__cnt`、時序 `window.__ev`;查詢字串 `init=boomTop` 或 `init=boomBottom` 造產生函數於初始化拋錯;PN1–PN24,其中 PN22、PN23 為 `agReady` 之錯誤保護、PN24 為已套用之產生函數記入快照) | R29 |
-| unit-getLangText | unit | 3 | `src/components/getLangText.mjs`(node 直接載入,不起瀏覽器) | R24、R25 |
+| unit-getLangText | unit | 4 | `src/components/getLangText.mjs`(node 直接載入,不起瀏覽器) | R24、R25 |
 | api-localeText | api | 7 | overlay.html(宿主按鈕呼叫 ag-grid 公開之 `getGridOption('getLocaleText')`,即元件交給 ag-grid 之文字掛鉤) | R24、R25 |
 | e2e-overlay | e2e | 31 | overlay.html(以 `?g=` 指定要建立之表;真鍵盤於表頭浮動過濾列與宿主搜尋框輸入、宿主按鈕更換 opt 與顯示載入中) | R24、R25 |
 | e2e-examples-display | e2e | 21 | docs/examples 之 slot、showKeys、對齊、filterChange 範例與 app.html | R06–R08、R11、R18、R20 |
@@ -65,12 +70,18 @@
 | e2e-fadeState | e2e | 17 | fade.html(置中容器內 7 欄 6 列表格,表格建立後容器以 CSS 過場改寬;`window.__log` 記錄 state 屬性、外層 div 之 opacity 與過場、尺寸變化與 `api.refreshCells` 之呼叫;網址參數造情境) | R26 |
 | e2e-examples-state | e2e | 2 | 自 src 當場產製之 ex-state(`test/tools/exampleBuild.mjs`) | R18、R26 |
 | e2e-invisibleScrollbar | e2e | 15 | invisibleScrollbar.html(30 列、欄寬總和大於表格寬之表;含按鈕之欄 act、最右欄 actR;查詢字串造列數、寬高、固定欄、置底列) | R27;第 6 節 #26 |
-| unit-cellText | unit | 5 | `src/components/WAggridVue.vue` 之 `cvCellText`、`cvCellTextByParams`(取原始碼以 node 執行,不起瀏覽器,不需建置 dist) | R06 |
-| unit-diagSites | unit | 9 | `src/components/*`、`toolg/gDistRollupComps.mjs`、`dist/`(node 讀檔,不起瀏覽器):DS0 去註解掃描器之正向對照、DS1 元件碼 console 站點為 0、DS2 單一出口(getDiag 一處)、DS3 站點全集 27(14+3+6+4)與 vo 第一引數、DS4 label 固定詞彙(內插限 name、k、slotName)與 safe 形狀、DS5 範例不在 dist、DS6 JSDoc 載 logDetail 與 funLog、DS7 dist 含 R28 鍵名、DS8 相依固定詞彙函數之匯入全集與唯一呼叫點之形狀(本地 funLog、不給 logDetail、不轉交 opt.funLog;規則 5) | R28 |
+| unit-cellText | unit | 5 | 共用之 `cvCellText`(匯入)與 `src/components/WAggridVue.vue` 之 `cvCellTextByParams`(取原始碼以 node 執行,不起瀏覽器,不需建置 dist) | R06 |
+| unit-ownKeys | unit | 8 | `src/js/getOwn.mjs`、`getRowValue.mjs`、`setRowValue.mjs`、`cvWidth.mjs` 與元件原始碼(node,不起瀏覽器):UK1～UK4 函數、UK5 過濾之有效性判準、UK6 排序、UK7 以變數 key 取值之站點守門、UK8 接線 | R32、R33、R36 |
+| e2e-ownKeys | e2e | 12 | mount.html(通用宿主頁,由 `test/tools/mountLib.mjs` 之 `openMount` 給 opt 與 slot).**自 src 打包後之檔為受測對象** | R32 |
+| e2e-filterall | e2e | 11 | mount.html,同上 | R33 |
+| e2e-tooltip | e2e | 9 | mount.html,同上;含內容安全政策禁止行內事件、同頁兩份套件、換列 200 次 | R34 |
+| e2e-optKeep | e2e | 9 | mount.html,同上;KP7 逐幀記錄編輯後之儲存格 | R35、R36 |
+| e2e-pasteUploadSync | e2e | 13 | mount.html,同上;PS5～PS7 各跑 opt 經與未經響應式處理 | R13、R17 |
+| unit-diagSites | unit | 9 | `src/components/*`、`toolg/gDistRollupComps.mjs`、`dist/`(node 讀檔,不起瀏覽器):DS0 去註解掃描器之正向對照、DS1 元件碼 console 站點為 0、DS2 單一出口(getDiag 一處)、DS3 站點全集 30(14+5+7+4,範圍含 `src/js`)與 vo 第一引數、DS4 label 固定詞彙(內插限 name、k、slotName)與 safe 形狀、DS5 範例不在 dist、DS6 JSDoc 載 logDetail 與 funLog、DS7 dist 含 R28 鍵名、DS8 相依固定詞彙函數之匯入全集與唯一呼叫點之形狀(本地 funLog、不給 logDetail、不轉交 opt.funLog;規則 5) | R28 |
 | api-consoleNoValues | api | 77 | consoleNoValues.html(**自 src 打包後之檔為受測對象**,見 7.1;宿主按鈕呼叫元件公開方法;查詢字串 `fl`、`ld`、`extra` 造 opt.funLog、opt.logDetail 與其他鍵;fitColumns、triggerFilterChange、finishFade、寫檔 reject 之 catch 以替換該實例 api 或 `URL.createObjectURL` 之方法造成,屬 setup 例外):D_ 28 站預設輸出恰為預期且不含 CANARY 值與堆疊、console 無 wsemi 自行輸出(含 `write_fileNul`:wsemi 於診斷出口前拒絕,errType 為 string)、D2_ 2 格(寫檔類之預設輸出不含原生錯誤之訊息原文,原文取自同案例 funLog 之細節)、F_ 27 站 funLog 接線(label、safe 同預設,附細節;console 無本套件與 wsemi 輸出)、L_ 6 站 logDetail、N_ 6 空函數關閉(含寫檔類二站)、T_ 6 funLog 拋錯或回傳 rejected Promise 之容錯(含 write_fail)、X1 執行中變更 opt 即時生效、X2 同一頁連續三次寫檔失敗(拒絕 → NUL → 拒絕)errType 依序 TypeError、string、TypeError(取回之原因不跨次殘留) | R28(規則 5);R01、R03 |
 | e2e-consoleNoValues | e2e | 4 | consoleNoValues.html(表 tp;真滑鼠單擊起點格加真鍵盤 Ctrl+V 之貼上,其中一欄之 editable 函數拋含 CANARY 之錯誤):CNV-001 預設只印固定詞彙加 `{ colKey, errType }`、CNV-002 funLog、CNV-003 空函數、CNV-004 logDetail | R28;R22 |
 
-晚於 2.1.102 之版本另增 unit-cellText 5 格,晚於 2.1.103 之版本另增 unit-parsePasteText 53 格與 e2e-pasteText 10 格,晚於 2.1.105 之版本 e2e-download-extended 另增 CF_* 10 格(R31)與 K_infElem、K_infElemDisp、K_numElem 3 格(R15)、api-consoleNoValues 另增 dl_colFmt、dl_colFmtVal 之 D_、F_ 共 4 格(R28),皆不含於下列合計.
+晚於 2.1.102 之版本另增 unit-cellText 5 格,晚於 2.1.103 之版本另增 unit-parsePasteText 53 格與 e2e-pasteText 10 格,晚於 2.1.105 之版本 e2e-download-extended 另增 CF_* 10 格(R31)與 K_infElem、K_infElemDisp、K_numElem 3 格(R15)、api-consoleNoValues 另增 dl_colFmt、dl_colFmtVal 之 D_、F_ 共 4 格(R28),晚於 2.1.107 之版本另增 e2e-display-text 4 格,晚於 2.1.108 之版本另增 unit-ownKeys 8、e2e-ownKeys 12、e2e-filterall 11、e2e-tooltip 9、e2e-optKeep 9、e2e-pasteUploadSync 12、unit-getLangText 1、api-pasteText 2 共 64 格,皆不含於下列合計.
 
 合計 690 格(2026-12-15 ag157b 新增 e2e-rowDragData 26、unit-rowDragMerge 11、e2e-pinnedRows PN22–PN24 共 3 格,共 40 格;全套 `npm test --lock` 實測 690 passing、0 failing、0 pending;前:650 格〔2026-12-15 ag157 新增 e2e-rowDragFilter 10、e2e-pinnedRows 21〕,再前:619 格(2026-11-26 oag492k 新增 api-consoleNoValues 10〔write_fileNul 之 D/F/L/N 4、N_write_fail 1、T_write_fail 2、D2_ 2、X2 1〕、unit-hucre-limits 1、unit-diagSites 1 共 12 格,既有格之斷言加強〔wsemiOut、堆疊、原因〕但格數不變,全套實測見 state.md;前:607 格(2026-11-24 tag1 新增 unit-diagSites 8、api-consoleNoValues 63、e2e-consoleNoValues 4 共 75 格,既有 532 格之 console 期望字串依 R28 改寫但格數不變,全套 `npm test --lock` 實測 607 passing、0 failing,見 state.md;前:532 格(2026-11-02 ag284 新增 e2e-invisibleScrollbar 15 格,全套 `npm test --lock` 實測 532 passing、0 failing,既有 517 格皆未改動且全綠,見 state.md;前:517 格(2026-11-02 ag268 新增 unit-appExamples EXT1、EXT2 共 2 格,全套實測見 state.md);再前:515 格(2026-11-01 agg31 新增 e2e-fadeState 17、e2e-examples-state 2、unit-appExamples AX6 1 格,全套實測見 state.md);再前:495 格(2026-10-28 agv-run03 全套實測 444 passing;2026-10-30 agv-run01 新增 unit-getLangText 3、api-localeText 7、e2e-overlay 31,合計 41 格,全套實測 485 passing;同日 agv-run02 新增 unit-appExamples 6、e2e-examples-overlay 4,合計 10 格,全套實測 495 passing,見 state.md))))).格之代號為 `it()` 標題開頭(以代號 Grep 即得輸入與應然);同一代號只出現在一個檔.
 

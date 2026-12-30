@@ -66,7 +66,7 @@ export default {
             'w': 620,
             'opt': {
                 keys: ['make', 'model', 'price'],
-                kpHeadFilterType: { //default: num (num,text,time,set)
+                kpHeadFilterType: { //default: num (num,text,time)
                     'make': 'text',
                     'model': 'text',
                     'price': 'num',

@@ -28,6 +28,9 @@ let cases = [
     ['PA4_readonlyCol', 'b 不可編輯時貼上 3 欄:b 不變,a、c 依位置寫入', '#p4',
         { a: ['1', 'a1'], b: ['b0', 'b1'], c: ['3', 'c1'] },
         [{ a: '1', b: 'b0', c: '3' }, { a: 'a1', b: 'b1', c: 'c1' }]],
+    ['PA9_noStart', '未給起點列與起點欄時自首列首欄貼上', '#p1',
+        { a: ['1', '3'], b: ['2', '4'], c: ['c0', 'c1'] },
+        [{ a: '1', b: '2', c: 'c0' }, { a: '3', b: '4', c: 'c1' }]],
 ]
 
 describe('api-pasteText:公開方法 pasteText 之契約', function() {
@@ -68,6 +71,7 @@ describe('api-pasteText:公開方法 pasteText 之契約', function() {
         ['PA6_notString', '文字非字串', 123, 0, 'a'],
         ['PA7_readonly', '所對之儲存格皆不可編輯', 'x', 0, 'b'],
         ['PA8_outOfRows', '起點超出表格', 'x', 9, 'a'],
+        ['PA10_unknownCol', '起點欄不存在', 'x', 0, 'zz'],
     ]
     for (let [id, title, text, ri, col] of noWrites) {
         it(`${id} ${title}時不變更: 宿主同一刻換上之 opt.rows 照常生效`, async function() {

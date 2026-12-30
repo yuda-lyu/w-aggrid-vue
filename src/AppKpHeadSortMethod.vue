@@ -62,7 +62,7 @@ export default {
                     'field1': 'auto',
                     'field2': 'auto',
                 },
-                kpHeadFilterType: { //default: num (num,text,time,set)
+                kpHeadFilterType: { //default: num (num,text,time)
                     'make': 'text',
                     'model': 'text',
                     'price': 'num',

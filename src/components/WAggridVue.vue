@@ -57,8 +57,6 @@ import isEqual from 'lodash-es/isEqual.js'
 import merge from 'lodash-es/merge.js'
 import get from 'lodash-es/get.js'
 import set from 'lodash-es/set.js'
-import join from 'lodash-es/join.js'
-import values from 'lodash-es/values.js'
 import cloneDeep from 'lodash-es/cloneDeep.js'
 import concat from 'lodash-es/concat.js'
 import difference from 'lodash-es/difference.js'
@@ -67,7 +65,6 @@ import some from 'lodash-es/some.js'
 import findIndex from 'lodash-es/findIndex.js'
 import haskey from 'wsemi/src/haskey.mjs'
 import arrHas from 'wsemi/src/arrHas.mjs'
-import iser from 'wsemi/src/iser.mjs'
 import isobj from 'wsemi/src/isobj.mjs'
 import iseobj from 'wsemi/src/iseobj.mjs'
 import isarr from 'wsemi/src/isarr.mjs'
@@ -75,27 +72,27 @@ import isearr from 'wsemi/src/isearr.mjs'
 import isstr from 'wsemi/src/isstr.mjs'
 import isestr from 'wsemi/src/isestr.mjs'
 import isnum from 'wsemi/src/isnum.mjs'
-import isnan from 'wsemi/src/isnan.mjs'
 import isfun from 'wsemi/src/isfun.mjs'
 import ispm from 'wsemi/src/ispm.mjs'
 import isbol from 'wsemi/src/isbol.mjs'
+import ispint from 'wsemi/src/ispint.mjs'
 import isp0int from 'wsemi/src/isp0int.mjs'
 import isnull from 'wsemi/src/isnull.mjs'
 import isundefined from 'wsemi/src/isundefined.mjs'
-import cdbl from 'wsemi/src/cdbl.mjs'
 import cstr from 'wsemi/src/cstr.mjs'
 import cint from 'wsemi/src/cint.mjs'
-import binstr from 'wsemi/src/binstr.mjs'
 import ltdtkeys2mat from 'wsemi/src/ltdtkeys2mat.mjs'
 import downloadExcelFileFromData from 'wsemi/src/downloadExcelFileFromData.mjs'
 import domShowInputAndGetFilesU8Arrs from 'wsemi/src/domShowInputAndGetFilesU8Arrs.mjs'
 import getDataFromExcelFileU8Arr from 'wsemi/src/getDataFromExcelFileU8Arr.mjs'
-import str2md5 from 'wsemi/src/str2md5.mjs'
 import delay from 'wsemi/src/delay.mjs'
 import debounce from 'wsemi/src/debounce.mjs'
 import domDetect from 'wsemi/src/domDetect.mjs'
 import domTooltip from 'wsemi/src/domTooltip.mjs'
 import getDiag from 'wsemi/src/getDiag.mjs'
+import autoComparator from 'w-component-vue/src/js/autoComparator.mjs'
+import cvCellText from 'w-component-vue/src/js/cvCellText.mjs'
+import filterRowsByAll from 'w-component-vue/src/js/filterRowsByAll.mjs'
 import * as agv from 'ag-grid-vue' //會再引用vue-class-component與vue-property-decorator, 已能被rollup打包進dist, 故不再需要由外部引入cdn
 import 'ag-grid-community/styles/ag-grid.css'
 import 'ag-grid-community/styles/ag-theme-balham.css'
@@ -103,6 +100,10 @@ import 'ag-grid-community/styles/ag-theme-balham.css'
 import getLangText from './getLangText.mjs'
 import mergeRowDragRows from './mergeRowDragRows.mjs'
 import parsePasteText from '../js/parsePasteText.mjs'
+import getOwn from '../js/getOwn.mjs'
+import getRowValue from '../js/getRowValue.mjs'
+import setRowValue from '../js/setRowValue.mjs'
+import cvWidth from '../js/cvWidth.mjs'
 
 
 //useAgGridVue, ag-grid-vue已打包進dist, 直接取用不再回退外部cdn
@@ -110,46 +111,19 @@ let useAgGridVue = get(agv, 'AgGridVue')
 // console.log('useAgGridVue',useAgGridVue)
 
 
-//tooltip, 通過key查msg避免特殊html符號無法顯示
-let dtmsg = {}
-window.ttWAggridVue = function(ele, kmsg) {
-    if (!isestr(kmsg)) {
-        return
-    }
-    let msg = dtmsg[kmsg]
-    domTooltip(ele, msg)
-}
+//欄位key之查找(R32): 以key查對照表用getOwn、取列之值用getRowValue、寫列之值用setRowValue, 皆為字面鍵名且只認自有鍵, 不以obj[key]、lodash get、wsemi haskey(含原型鏈)查找, 否則key與物件內建成員同名(如'constructor')時會取到內建成員
+//changeOpt依opt.keys整理之對照表(setobj)為無原型物件且各key皆有值, 可直接以[key]取值
 
 
-//cvCellText, 供預設cellRenderer與CellSlotRenderer之fallback共用, 使同一儲存格值不論走哪條路徑顯示文字皆相同
-//物件與陣列需字串化, 否則ag-grid會將回傳值視為DOM節點而appendChild拋錯, 且中斷animation frame迴圈導致整表未渲染格全空白
-function cvCellText(v) {
-
-    //check
-    if (isnull(v) || isundefined(v)) {
-        return ''
-    }
-    if (isstr(v) || isnum(v)) {
-        return cstr(v)
-    }
-
-    //NaN, 非屬isnum且JSON.stringify會轉為'null', 故同Infinity照原樣顯示
-    if (isnan(v)) {
-        return 'NaN'
-    }
-
-    //物件與陣列, 含循環參照時JSON.stringify會拋錯, 函數、Symbol與toJSON回傳undefined者則得undefined, 皆退為空字串
-    try {
-        let r = JSON.stringify(v)
-        return isstr(r) ? r : ''
-    }
-    catch (err) {
-        return ''
-    }
-}
+//HEAD_FILTER_TYPES, opt.defHeadFilterType與opt.kpHeadFilterType之可用值
+const HEAD_FILTER_TYPES = ['num', 'text', 'time']
 
 
-//cvCellTextByParams, 該欄有kpCellFormat時優先用其經valueFormatter產生之valueFormatted, 否則用原值
+//FILTERALL_PROBE, 供判斷filterall是否有效: filterRowsByAll於無有效關鍵字時回傳輸入之同一陣列, 使[是否過濾]與實際過濾恆為同一判準
+const FILTERALL_PROBE = []
+
+
+//cvCellTextByParams, 該欄有kpCellFormat時優先用其經valueFormatter產生之valueFormatted, 否則用原值; 文字化一律經w-component-vue之cvCellText, 預設cellRenderer、CellSlotRenderer之fallback與filterall共用, 使同一儲存格值不論走哪條路徑文字皆相同
 //須以bCellFormat旗標判定而非valueFormatted是否存在, 因ag-grid對推斷為object之欄會自帶預設valueFormatter產生'[object Object]'
 function cvCellTextByParams(params) {
     let v = null
@@ -221,7 +195,8 @@ function pickRowsByKeys(rows, keys) {
     return map(rows, (row) => {
         let r = {}
         each(keys, (key) => {
-            r[key] = get(row, key, '')
+            let v = getRowValue(row, key)
+            setRowValue(r, key, isundefined(v) ? '' : v)
         })
         return r
     })
@@ -241,6 +216,34 @@ function getApiOrThrow(vo, name) {
         throw new Error(`[w-aggrid-vue] ${name}: grid is not available`)
     }
     return api
+}
+
+
+//getColumnKey, 取ag-grid之Column物件所對應之欄位key(colDef.field); 不使用colId: 欄位key重複或與物件內建成員同名(如'constructor')時, ag-grid之colId為<key>_1而非key
+function getColumnKey(column) {
+    return column.getColDef().field
+}
+
+
+//findColumns, 依欄位key取對應之全部Column物件(key重複時有多欄); 無對應者退回以colId比對(呼叫端可能給予經getApi取得之colId), 皆無時為[]
+function findColumns(api, key) {
+    let cols = api.getColumns() || []
+    let rs = filter(cols, (col) => {
+        let field = getColumnKey(col)
+        return field === key || (isstr(key) && cstr(field) === key)
+    })
+    if (size(rs) === 0) {
+        rs = filter(cols, (col) => {
+            return col.getColId() === key
+        })
+    }
+    return rs
+}
+
+
+//findColumn, 依欄位key取第一個對應之Column物件, 查無為null
+function findColumn(api, key) {
+    return get(findColumns(api, key), 0, null)
 }
 
 
@@ -286,6 +289,37 @@ function isCellEditable(column, node, onError) {
             //通報失敗不影響判斷結果
         }
         return false
+    }
+}
+
+
+//genGetCellText, 產生取儲存格顯示文字之函數(value,key,row)=>文字, 供filterall以畫面之文字比對
+//規則同畫面(cvCellTextByParams): 有kpCellFormat時用其回傳值(params為null, 同下載), 回傳null或undefined者用原值; 第1引數value不採用, 一律以getRowValue重取(key為字面鍵名)
+//各欄之格式化函數先行取出, 不於逐列時反覆讀取響應式之對照表
+function genGetCellText(vo, keys) {
+    let kpCellFormat = vo.kpCellFormat
+    let kpFormat = new Map(map(keys, (key) => [key, getOwn(kpCellFormat, key)]))
+    let kpThrew = new Set()
+    return (v, key, row) => {
+        let value = getRowValue(row, key)
+        let funCellFormat = kpFormat.get(key)
+        if (!isfun(funCellFormat)) {
+            return cvCellTextByParams({ value })
+        }
+
+        //valueFormatted, 函數拋錯時改用原值, 同一次過濾同一欄只於console說明一次
+        let valueFormatted = null
+        try {
+            valueFormatted = funCellFormat(value, key, row, null)
+        }
+        catch (err) {
+            if (!kpThrew.has(key)) {
+                kpThrew.add(key)
+                logErr(vo, '[w-aggrid-vue] filterall: kpCellFormat threw, the original value is used', err, { colKey: key })
+            }
+        }
+
+        return cvCellTextByParams({ value, valueFormatted, bCellFormat: true })
     }
 }
 
@@ -400,9 +434,9 @@ function downloadCore(vo, name, keys, rows, opt) {
         throw newError('no downloadable keys')
     }
 
-    //columnFormats, 依下載之欄序(useKeys)排列各欄之格式代碼, 於執行其後之掛鉤前取定; 只取自有之鍵(haskey含原型鏈, 欄位key與內建成員同名時會誤取); 空字串同未指定, 其餘非字串者視為未指定並提示1次
+    //columnFormats, 依下載之欄序(useKeys)排列各欄之格式代碼, 於執行其後之掛鉤前取定; 空字串同未指定, 其餘非字串者視為未指定並提示1次
     let columnFormats = map(useKeys, (key) => {
-        return Object.prototype.hasOwnProperty.call(kpColumnFormat, key) ? kpColumnFormat[key] : null
+        return getOwn(kpColumnFormat, key, null)
     })
     let indFormat = findIndex(columnFormats, (v) => {
         return isGiven(v) && v !== '' && !isestr(v)
@@ -415,9 +449,9 @@ function downloadCore(vo, name, keys, rows, opt) {
     let data = map(rows, (row) => {
         let r = {}
         each(useKeys, (key) => {
-            let v = get(row, key)
+            let v = getRowValue(row, key)
             if (useFormat) {
-                let funCellFormat = vo.kpCellFormat[key]
+                let funCellFormat = getOwn(vo.kpCellFormat, key)
                 if (isfun(funCellFormat)) {
                     let vf = funCellFormat(v, key, row, null)
                     if (!isnull(vf) && !isundefined(vf)) {
@@ -428,7 +462,7 @@ function downloadCore(vo, name, keys, rows, opt) {
             if (isundefined(v)) {
                 v = '' //同pickRowsByKeys對無值之預設
             }
-            r[key] = cloneDeep(v)
+            setRowValue(r, key, cloneDeep(v))
         })
         return r
     })
@@ -452,8 +486,8 @@ function downloadCore(vo, name, keys, rows, opt) {
     let dataOut = map(data, (r) => {
         let t = { ...r }
         each(useKeys, (key) => {
-            if (isnull(t[key])) {
-                t[key] = ''
+            if (isnull(getRowValue(t, key))) {
+                setRowValue(t, key, '')
             }
         })
         return t
@@ -464,10 +498,7 @@ function downloadCore(vo, name, keys, rows, opt) {
 
     //heads, 一律產生新陣列避免與useKeys同址; useHead時取kpHead, 無對應者退回key(同kpHead預設)
     let heads = map(useKeys, (key) => {
-        if (useHead && haskey(vo.kpHead, key)) {
-            return vo.kpHead[key]
-        }
-        return key
+        return useHead ? getOwn(vo.kpHead, key, key) : key
     })
 
     //concat
@@ -524,6 +555,41 @@ function downloadCore(vo, name, keys, rows, opt) {
 }
 
 
+//getTooltipHtml, 由tooltip slot之vnodes取靜態HTML快照
+function getTooltipHtml(comp, vnodes) {
+    let VueCtor = comp.$root.constructor
+    let vm = new VueCtor({
+        render: h => h('div', vnodes),
+    }).$mount()
+    let t = vm.$el.innerHTML
+    vm.$destroy()
+    return cstr(t)
+}
+
+
+//bindTooltip, 使滑鼠移入元素時顯示提示; 內容只由該元素之監聽函數持有(不用全域函數、不用共用之內容表、不寫行內事件屬性), 故元素釋放時內容一併釋放
+//以onmouseenter屬性(property)給監聽函數: 同一儲存格元素更換渲染組件時由新者直接取代, 不會重複顯示; 內容為空字串時不顯示提示
+function bindTooltip(ele, t) {
+    let fn = null
+    if (isestr(t)) {
+        fn = () => {
+            domTooltip(ele, t)
+        }
+    }
+    ele.onmouseenter = fn
+    return fn
+}
+
+
+//unbindTooltip, 移除元素之監聽函數並收起顯示中之提示
+function unbindTooltip(ele) {
+    ele.onmouseenter = null
+    if (ele._tippy) {
+        ele._tippy.destroy()
+    }
+}
+
+
 //CellSlotRenderer, 用於cell-render與cell-tooltip slot的Vue組件
 let CellSlotRenderer = {
     render(h) {
@@ -548,17 +614,23 @@ let CellSlotRenderer = {
                 key: this.params.colDef.field,
                 row: this.params.data,
             })
-            let VueCtor = this.$root.constructor
-            let vm = new VueCtor({
-                render: h => h('div', vnodes),
-            }).$mount()
-            let t = vm.$el.innerHTML
-            vm.$destroy()
-            t = cstr(t)
-            let kmsg = str2md5(t)
-            dtmsg[kmsg] = t
-            this.params.eGridCell.setAttribute('onmouseenter', `ttWAggridVue(this,'${kmsg}')`)
+            this.fnTooltip = bindTooltip(this.params.eGridCell, getTooltipHtml(this, vnodes))
         }
+    },
+    beforeDestroy() {
+
+        //tooltip, 渲染組件銷毀之情形有三: 值更新(同一儲存格元素隨即換上新渲染組件, 監聽函數已被取代)、開始編輯(儲存格仍在, 提示照常)、儲存格被回收(捲出畫面、換列、欄位隱藏、表格銷毀), 只有第三種須移除
+        //ag-grid於銷毀舊渲染組件後才放入新者或加上編輯中之class, 故待其處理完再判斷
+        let ele = this.params.eGridCell
+        let fn = this.fnTooltip
+        if (fn) {
+            Promise.resolve().then(() => {
+                if (ele.onmouseenter === fn && !ele.classList.contains('ag-cell-inline-editing')) {
+                    unbindTooltip(ele)
+                }
+            })
+        }
+
     },
 }
 
@@ -576,7 +648,7 @@ let HeaderSlotRenderer = {
         let headRenderSlotFn = this.params.headRenderSlotFn
         let cJustifyContent = this.params.cJustifyContent || 'center'
         let displayName = this.params.displayName
-        let key = this.params.column.colId
+        let key = getColumnKey(this.params.column)
 
         //header content
         let headerContent
@@ -733,24 +805,19 @@ let HeaderSlotRenderer = {
         let headTooltipSlotFn = this.params.headTooltipSlotFn
         if (headTooltipSlotFn) {
             let displayName = this.params.displayName
-            let key = this.params.column.colId
+            let key = getColumnKey(this.params.column)
             let vnodes = headTooltipSlotFn({
                 value: displayName,
                 key,
             })
-            let VueCtor = this.$root.constructor
-            let vm = new VueCtor({
-                render: h => h('div', vnodes),
-            }).$mount()
-            let t = vm.$el.innerHTML
-            vm.$destroy()
-            t = cstr(t)
-            let kmsg = str2md5(t)
-            dtmsg[kmsg] = t
-            this.$el.setAttribute('onmouseenter', `ttWAggridVue(this,'${kmsg}')`)
+            bindTooltip(this.$el, getTooltipHtml(this, vnodes))
         }
     },
     beforeDestroy() {
+
+        //tooltip, 提示掛於本組件自身之根元素, 組件銷毀時一併移除
+        unbindTooltip(this.$el)
+
         if (this.params.column) {
             this.params.column.removeEventListener('filterChanged', this.onFilterChanged)
         }
@@ -770,42 +837,42 @@ let HeaderSlotRenderer = {
 
 /**
  * @vue-prop {Object} opt 輸入資料設定物件
- * @vue-prop {Array} opt.keys 輸入資料各欄位keys
+ * @vue-prop {Array} opt.keys 輸入資料各欄位keys，為列物件之字面鍵名：含「.」者(例如'a.b')即讀寫列之'a.b'鍵，不解析為巢狀路徑；各kp對照表與列數據皆只認自有鍵，key與物件內建成員同名(例如'constructor')時同一般欄位，列無該鍵時顯示為空白。元件內部使用其副本，不改動給予之陣列。【破壞性變更】版本晚於2.1.108：含「.」之key原以巢狀路徑取值，改為字面鍵名
  * @vue-prop {Array} opt.rows 輸入資料列，各列為物件，內含各欄位keys之值，例[{},{},...,{}]。未給kpCellFormat與cell-render slot之欄，儲存格文字為：null與undefined為空字串，字串與數字(含Infinity)原樣，NaN為'NaN'，物件、陣列與布林值為JSON字串，無法轉為JSON字串者(循環參照、函數、Symbol等)為空字串；一律顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot。【破壞性變更】版本晚於2.1.107：儲存格文字一律照原文顯示。【破壞性變更】版本晚於2.1.102：NaN由顯示'null'改為顯示'NaN'，與下載檔一致
  * @vue-prop {Object} [opt.kpHead={}] 輸入key對應head物件，預設各key值為本身key值
- * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字，預設為null
- * @vue-prop {Number} [opt.defHeadMaxWidth=null] 輸入cell預設最大寬度數字，預設為null
- * @vue-prop {Object} [opt.kpHeadWidth={}] 輸入key對應cell之寬度物件，預設各key值為undefined
+ * @vue-prop {Number} [opt.defHeadMinWidth=null] 輸入cell預設最小寬度數字，單位為px，為0以上之有限數值或其數字字串，其餘(負值、Infinity、NaN等)視為未給予，預設為null
+ * @vue-prop {Number} [opt.defHeadMaxWidth=null] 輸入cell預設最大寬度數字，有效值同opt.defHeadMinWidth，預設為null
+ * @vue-prop {Object} [opt.kpHeadWidth={}] 輸入key對應cell之寬度物件，各值之有效值同opt.defHeadMinWidth，預設各key值為undefined
  * @vue-slot {Object} cell-render 輸入cell之渲染slot，slot props為{ value, key, row }
  * @vue-slot {Object} cell-tooltip 輸入cell之tooltip渲染slot，slot props為{ value, key, row }，slot內容於掛載時取靜態HTML快照，不支援事件綁定、子組件狀態與響應式更新
- * @vue-slot {Object} head-render 輸入head之渲染slot，slot props為{ value, key }
- * @vue-slot {Object} head-tooltip 輸入head之tooltip渲染slot，slot props為{ value, key }，slot內容於掛載時取靜態HTML快照，不支援事件綁定、子組件狀態與響應式更新
+ * @vue-slot {Object} head-render 輸入head之渲染slot，slot props為{ value, key }，key為opt.keys所給之原值(key重複之各欄皆同)
+ * @vue-slot {Object} head-tooltip 輸入head之tooltip渲染slot，slot props為{ value, key }，key同head-render，slot內容於掛載時取靜態HTML快照，不支援事件綁定、子組件狀態與響應式更新
  * @vue-prop {String} [opt.defHeadAlignH='center'] 輸入head預設之左右對齊字串，預設為'center'
  * @vue-prop {Object} [opt.kpHeadAlignH={}] 輸入key對應head之左右對齊字串物件，預設各key值為defHeadAlignH
  * @vue-prop {Boolean} [opt.defHeadSort=true] 輸入head預設之是否允許排序布林值，預設為true
  * @vue-prop {Object} [opt.kpHeadSort={}] 輸入key對應head之是否允許排序物件，預設各key值為defHeadSort
- * @vue-prop {Function|String} [opt.defHeadSortMethod=null] 輸入head預設之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null
+ * @vue-prop {Function|String} [opt.defHeadSortMethod=null] 輸入head預設之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設為null；'auto'之規則(同w-component-vue之autoComparator)：由小至大依序為空值(null、undefined、空字串、NaN)、數值與數字字串(依數值大小，Infinity大於全部有限數)、其餘字串(先比長度，短者在前，相同者再依文字)、Date(依時刻)；含千分位符號之'1,200'非數字字串，含組合字元者依其字元數，兩者皆依字串規則排序，須依數值排序者請給予數值並以opt.kpCellFormat顯示千分位
  * @vue-prop {Object} [opt.kpHeadSortMethod={}] 輸入key對應head之排序方式函數或字串，若需自行定義則給予函數，若需使用內建的自動轉型判斷方式則給予'auto'字串，預設各key值為defHeadSortMethod
  * @vue-prop {Object} [opt.kpHeadFixLeft={}] 輸入key對應head之是否固定於左側物件，預設各key值為false
  * @vue-prop {Boolean} [opt.defHeadFilter=true] 輸入head預設之是否允許過濾布林值，預設為true
  * @vue-prop {Object} [opt.kpHeadFilter={}] 輸入key對應head之是否允許過濾物件，預設各key值為defHeadFilter
- * @vue-prop {String} [opt.defHeadFilterType='num'] 輸入head預設過濾器字串，可選'num'、'text'、'time'、'set'，預設為'num'
- * @vue-prop {Object} [opt.kpHeadFilterType={}] 輸入key對應head之過濾器物件，可使用'num'、'text'、'time'、'set'，預設各key值為'num'
+ * @vue-prop {String} [opt.defHeadFilterType='num'] 輸入head預設過濾器字串，可選'num'、'text'、'time'，其餘值於console提示並使用預設，預設為'num'。【破壞性變更】版本晚於2.1.108：移除'set'(所用之ag-grid社群版不含該過濾器，表頭只有無法輸入之過濾框)
+ * @vue-prop {Object} [opt.kpHeadFilterType={}] 輸入key對應head之過濾器物件，可使用'num'、'text'、'time'，未指定之欄採用opt.defHeadFilterType，其餘值於console提示並採用opt.defHeadFilterType
  * @vue-prop {Boolean} [opt.defHeadDrag=true] 輸入head預設之是否允許拖曳布林值，預設為true
  * @vue-prop {Object} [opt.kpHeadDrag={}] 輸入key對應head之是否允許拖曳物件，預設各key值為defHeadDrag
  * @vue-prop {Object} [opt.kpHeadCheckBox={}] 輸入key對應head與key的各列是否使用核選方塊物件，預設各key值為false
  * @vue-prop {Object} [opt.kpHeadFocusHighlight={}] 輸入key對應key的各列於獲得焦點時是否高亮顯示物件，預設各key值為true
- * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，預設各key值為false
+ * @vue-prop {Object} [opt.kpHeadHide={}] 輸入key對應head是否隱藏物件，預設各key值為false；以showKeys方法改變顯示之欄後，其後opt之變更中本物件與opt.keys之內容皆未變者保留showKeys之結果，任一內容改變時以新設定為準
  * @vue-prop {Object} [opt.kpRowStyle={}] 輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined
- * @vue-prop {Object} [opt.kpRowDrag={}] 輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall非空字串時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為非空者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)
+ * @vue-prop {Object} [opt.kpRowDrag={}] 輸入key對應col之是否能拖曳排序物件，預設各key值為false；拖曳排序後依新列序更新opt.rows，各列保留全部欄位(含不在opt.keys內者，例如供kpCellEditable函數判斷之旗標)；回呼rowDragEnd、rowDragLeave、rowDragChange收到之row為被拖曳之整列，rows為依opt.keys提取之新列序數據副本(同getNowData，就地修改不影響表格與opt.rows)；filterall含有效關鍵字時關閉列拖曳(拖曳把手隱藏、不可拖曳，清空後恢復)，拖曳開始後、終止回呼觸發當下filterall才變為有效者，放開時仍觸發rowDragEnd或rowDragLeave，但不寫回opt.rows、不觸發rowDragChange(避免只寫回過濾後之子集而遺失其餘列)；表頭過濾或排序生效時由ag-grid自行隱藏拖曳把手；寫回後於觸發rowDragChange之前，元件內部rows已與opt.rows同為依新列序之同一陣列，回呼內同步呼叫pasteText、downloadData、getNowData所見皆為新列序；寫回以終止回呼(rowDragEnd、rowDragLeave)執行後之opt.rows為基準，只依ag-grid列序重排兩邊共有之列(同一列物件)：使用端於拖曳期間或終止回呼內新增之列留在原位置、已移除之列不復原、換新陣列者以其陣列為準；被拖曳之列已不在opt.rows(已刪除或整批換成新物件)時不寫回、不觸發rowDragChange；rowDragChange之rows為寫回後列序依當下opt.keys提取之副本，indTo為被拖曳之列於寫回後陣列之位置(使用端未動數據時同ag-grid顯示位置)
  * @vue-prop {Function} [opt.genRowsPinnTop=null] 輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算
  * @vue-prop {Function} [opt.genRowsPinnBottom=null] 輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列、filterall改變不重算及拋錯之處置同opt.genRowsPinnTop；與置頂各自計次，每次改變各至多呼叫一次
  * @vue-prop {Object} [opt.kpColStyle={}] 輸入key對應col style之物件，可設定各key欄之col style，預設各key值為undefined
- * @vue-prop {Object} [opt.kpColSpan={}] 輸入key對應col span之物件，可設定各key欄之col span，預設各key值為undefined
+ * @vue-prop {Object} [opt.kpColSpan={}] 輸入key對應col span之物件，各key值為函數，簽名為(value, key, row, params)，回傳該儲存格合併之欄數，須為1以上之整數或其數字字串，其餘視為1(不合併)，預設各key值為undefined
  * @vue-prop {String} [opt.defCellAlignH='center'] 輸入cell預設之左右對齊字串，預設為'center'
  * @vue-prop {Object} [opt.kpCellAlignH={}] 輸入key對應cell之左右對齊字串物件，預設各key值為defCellAlignH
  * @vue-prop {Boolean} [opt.defCellEditable=false] 輸入cell預設之是否可編輯布林值，預設為false
- * @vue-prop {Object} [opt.kpCellEditable={}] 輸入key對應cell之是否可編輯物件，各key值可為布林值或函數，預設各key值為defCellEditable；值原樣指給ag-grid之colDef.editable，故語意同ag-grid：布林值代表整欄是否可編輯，函數簽名為(params)=>boolean，params同ag-grid之EditableCallbackParams(含node、data、column、colDef、api、context)，對每個儲存格逐列求值，回傳true代表該儲存格可編輯(可據以做到逐列唯讀)，其他型態(非布林值非函數)視為不可編輯；ag-grid之雙擊、F2、鍵入編輯與元件之貼上(Ctrl+V、pasteText)皆依同一判斷，貼上時唯讀之儲存格略過不寫入(其餘儲存格照寫，欄位索引照常遞增)，各儲存格之判斷皆於元件寫入前完成(同一次貼上先寫入之儲存格不影響後面儲存格之判斷)，函數須無副作用；貼上時函數若拋錯，該儲存格視為不可編輯並略過(不使整批貼上失敗)，同一次貼上同一欄於console以`[w-aggrid-vue] pasteText: kpCellEditable[key] threw, ...`說明一次；以鍵盤Ctrl+V自編輯器開啟中之儲存格貼上時，編輯器會先提交瀏覽器原生貼入之文字，函數看到的是提交後之資料
+ * @vue-prop {Object} [opt.kpCellEditable={}] 輸入key對應cell之是否可編輯物件，各key值可為布林值或函數，預設各key值為defCellEditable；值原樣指給ag-grid之colDef.editable，故語意同ag-grid：布林值代表整欄是否可編輯，函數簽名為(params)=>boolean，params同ag-grid之EditableCallbackParams(含node、data、column、colDef、api、context)，對每個儲存格逐列求值，回傳true代表該儲存格可編輯(可據以做到逐列唯讀)，其他型態(非布林值非函數)視為不可編輯；ag-grid之雙擊、F2、鍵入編輯與元件之貼上(Ctrl+V或macOS之Cmd+V、pasteText)皆依同一判斷，貼上時唯讀之儲存格略過不寫入(其餘儲存格照寫，欄位索引照常遞增)，各儲存格之判斷皆於元件寫入前完成(同一次貼上先寫入之儲存格不影響後面儲存格之判斷)，函數須無副作用；貼上時函數若拋錯，該儲存格視為不可編輯並略過(不使整批貼上失敗)，同一次貼上同一欄於console以`[w-aggrid-vue] pasteText: kpCellEditable[key] threw, ...`說明一次；以鍵盤Ctrl+V自編輯器開啟中之儲存格貼上時，編輯器會先提交瀏覽器原生貼入之文字，函數看到的是提交後之資料
  * @vue-prop {Object} [opt.kpCellFormat={}] 輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳值不經套件轉換直接使用(顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot)，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，空值之呈現由呼叫端於函數內自行決定；作用於顯示與下載(下載時row同為該列完整數據、params為null)，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值，預設各key值為undefined
  * @vue-prop {Object} [opt.kpConvertKeysWhenUploadData={}] 輸入上傳Excel檔案時將檔案表頭名稱轉為欄位key之對照物件，例如{ '製造商': 'make' }，於uploadData之beforeUpload之前套用，轉換後與檔案既有表頭同名時依欄序後者覆蓋，預設{}
  * @vue-prop {Function} [opt.rowsChange=()=>{}] 輸入rows change之觸發事件，預設為()=>{}
@@ -828,7 +895,7 @@ let HeaderSlotRenderer = {
  * @vue-prop {Boolean} [opt.logDetail=false] 輸入是否於console輸出遮罩後之細節，預設false。本套件於console輸出之診斷訊息(無效選項之提示、寫檔失敗、貼上時kpCellEditable函數拋錯、非預期之內部錯誤等)預設只輸出固定詞彙、鍵名(欄位key等結構)、值之形狀(例如'(string)'、'(array, length=3)'、'(keys: a,b)')與錯誤之類別及代碼，不輸出使用端給予之值、錯誤訊息原文與堆疊；設為true時改輸出細節(使用端給予之值或錯誤本體，經wsemi遮罩)，供除錯。其值須恰為true才生效；opt本身無效(非物件)時無從攜帶選項，依預設輸出；於每次輸出時才讀取，執行中變更即時生效
  * @vue-prop {Function} [opt.funLog=null] 輸入診斷輸出函數，格式為(label, safe, detail)=>{}，預設null。給予函數時，本套件全部之診斷輸出(含固定詞彙之提示)皆只交給它而不寫console(logDetail不作用)，故給予空函數()=>{}即可關閉本套件全部console輸出；label為固定詞彙之訊息，safe為安全摘要物件(例如{ valueShape: '(string)' }、{ errType: 'Error', errCode: 'ENOENT' })，detail為遮罩後之細節(有細節之訊息才有第3個引數，如使用端給予之無效值或錯誤本體)，函數自身拋錯或回傳rejected之Promise不影響本套件(吞下)。例如：funLog: (label, safe, detail) => { 使用端之日誌 }
  * @vue-prop {Number} [height=300] 表格高度，單位為px，預設300
- * @vue-prop {String} [filterall=''] 輸入對全表數據進行過濾之字串，預設為''
+ * @vue-prop {String|Number|Array} [filterall=''] 輸入對全表數據進行過濾之關鍵字，逐列以opt.keys各欄(含隱藏欄，不含不在opt.keys內之欄位)之顯示文字(同畫面，有opt.kpCellFormat者為格式化後之文字)逐欄比對，任一欄含有關鍵字即保留該列，區分大小寫，不跨欄比對；數字以其文字比對；給予陣列時任一關鍵字命中即保留；無效之關鍵字(空字串、null、undefined、NaN、布林值、物件)視同未給予，不過濾亦不關閉列拖曳，預設為''。【破壞性變更】版本晚於2.1.108：原以列之全部欄位(含不在opt.keys內者)原值串接為一個字串後比對
  * @vue-data {String} [state='showing'] 元件根節點(class為CompCssWAggridVue)之DOM屬性state，表示表格是否已完成淡入，供使用端(例如e2e截圖、量測)以[state="shown"]等待，取值只有'showing'與'shown'，單向轉換(showing→shown，之後不再回到showing)。'showing'：初值，表格未就緒(ag-grid尚未建立完成)，或表格已就緒而外層容器(class為CompCssWAggridVue之第一層div)0.5秒之opacity淡入尚在進行，亦含淡入結束後等待尺寸穩定及補繪之期間；'shown'：淡入已結束(以該div自身已無進行中之CSS過場為準，主要依其transitionend或transitioncancel事件；事件未到達時於表格就緒0.8秒後每50ms重查，至多再等3秒後強制結束)，且淡入期間若元件根節點之尺寸曾改變(例如表格建立後0.5秒內，所在容器以CSS過場移動並改寬)，則已待尺寸穩定(最後一次尺寸變化後0.35秒無再變化，大於autoFitColumn之欄寬重排去抖動0.3秒，故欄寬重排先於補繪；尺寸持續變動時自淡入結束起至多再等3秒即強制補繪)並自動以api.refreshCells({ force: true })重繪一次儲存格(淡入期間因尺寸變化而補繪之儲存格，其字形像素在不同次建立間會有次像素差異且不自行收斂，重繪後即固定)；淡入期間尺寸未改變者不做補繪。淡入期間尺寸有改變時，自訂cell-render slot之儲存格會被重建一次。state只反映淡入與補繪，不代表數據已載入完成；表格建立後根節點尺寸再改變(淡入結束後)不會再補繪，state亦維持'shown'
  */
 export default {
@@ -846,7 +913,7 @@ export default {
             default: 300
         },
         filterall: {
-            type: String,
+            type: [String, Number, Array],
             default: ''
         },
     },
@@ -878,7 +945,8 @@ export default {
             bOwnOverlay: false, //本元件是否曾為過濾0筆顯示noRows覆蓋層, 供該狀態結束時隱藏(只隱藏自己顯示者)
 
             rows: [],
-            keys: [],
+            keysOpt: [], //同opt.keys之陣列參照, 供偵測使用端就地改動opt.keys, 詳changeOpt
+            keys: [], //opt.keys之副本
             columns: [],
 
             kpHead: {},
@@ -964,6 +1032,8 @@ export default {
 
                 rowDragManaged: true,
 
+                suppressFieldDotNotation: true, //欄位key為字面鍵名, 含'.'者不解析為路徑, 使顯示、編輯、排序、過濾與下載、上傳、貼上皆讀寫列之同一鍵
+
                 suppressRowClickSelection: true, //若開啟checkboxSelection
 
                 singleClickEdit: true, //單點即可變更
@@ -999,6 +1069,13 @@ export default {
         //pinnDirty, 就地改動各列欄位值(pasteText)而列陣列與各列物件之參照皆未變時, 標記待重算(非響應式)
         vo.pinnDirty = false
 
+        //shown, 最近一次showKeys之結果(非響應式), 供其後opt變更而重給欄位定義時沿用, null代表未曾呼叫或已由新設定取代; shownBase為當時所依之設定(opt.keys與opt.kpHeadHide之內容), 詳syncShown
+        vo.shown = null
+        vo.shownBase = null
+
+        //filterLast, filterRows最近一次之過濾結果(非響應式), 詳filterRows
+        vo.filterLast = null
+
     },
     mounted: function() {
 
@@ -1019,15 +1096,20 @@ export default {
 
         })
 
-        //paste
+        //paste, 只處理發生於本表格內(含儲存格編輯器)之貼上, 頁面他處與其他表格(含儲存格slot內之巢狀表格)之貼上皆不採用
         vo.evPaste = (e) => {
             //console.log('paste', e)
 
-            //clipboardData
-            let clipboardData = event.clipboardData || window.clipboardData
+            //check, 由事件路徑找最近之表格根元素, 於window階段e.target會被shadow DOM改寫故使用composedPath
+            let ele = e.composedPath().find((v) => {
+                return !!get(v, 'classList') && v.classList.contains('CompCssWAggridVue')
+            })
+            if (ele !== vo.$el) {
+                return
+            }
 
             //save dataPasted
-            vo.dataPasted = clipboardData.getData('Text')
+            vo.dataPasted = e.clipboardData ? e.clipboardData.getData('Text') : ''
 
         }
         window.addEventListener('paste', vo.evPaste)
@@ -1040,6 +1122,9 @@ export default {
 
         //釋放監聽
         vo.de.clear()
+
+        //cancel, 取消尚未執行之去抖動任務(fitColumns); dbcFade由unwatchFade取消
+        vo.dbc.cancel()
 
         //unwatchFade
         vo.unwatchFade()
@@ -1101,9 +1186,24 @@ export default {
 
             let vo = this
 
-            //filterall非空字串即為生效中, 為filterRows過濾數據與列拖曳停用(suppressRowDrag與寫回守門)之單一判斷
+            //filterall含有效關鍵字即為生效中, 為filterRows過濾數據、列拖曳停用(suppressRowDrag與寫回守門)與filterChange之isFilter之單一判斷
+            //直接以過濾函數判斷, 使何者為有效關鍵字(非空字串、數字)恆與實際過濾一致
             //filterall生效時給予ag-grid之rowData為過濾後之子集, 此時拖曳排序之寫回(依ag-grid之節點取各列)會遺失被過濾掉之列, 故生效時關閉列拖曳
-            return vo.filterall !== ''
+            return filterRowsByAll(FILTERALL_PROBE, vo.filterall) !== FILTERALL_PROBE
+        },
+
+        rowsMark: function() {
+            //console.log('computed rowsMark')
+
+            let vo = this
+
+            //讀取各列全部欄位之值而回傳新物件: 換列、增刪列或任一欄位值改變(響應式數據)時此物件即不同, 供filterRows判斷列數據有無改變
+            each(vo.rows, (row) => {
+                if (isobj(row)) {
+                    Object.keys(row).forEach((k) => row[k]) //不用lodash each, 其於回傳false(欄位值為false)時中止
+                }
+            })
+            return {}
         },
 
         filterRows: function() {
@@ -1120,11 +1220,23 @@ export default {
                 return rows
             }
 
-            //filter
-            let frs = filter(rows, function(v, k) {
-                let c = join(values(v), '')
-                return binstr(c, filterall)
+            //mark
+            let mark = vo.rowsMark
+
+            //filter, 逐欄比對opt.keys各欄(含隱藏欄)之顯示文字
+            let keys = vo.keys
+            let frs = filterRowsByAll(rows, filterall, {
+                keys,
+                getText: genGetCellText(vo, keys),
             })
+
+            //last, 列數據與filterall皆未變(只是keys、kpCellFormat換參照)而結果相同者沿用前次陣列
+            //給予ag-grid不同之陣列即重新載入數據(取消列勾選並觸發rowsChange); 使用端於rowsChange內重繪而每次給予新opt時會反覆觸發
+            let last = vo.filterLast
+            if (last && last.mark === mark && isEqual(last.filterall, filterall) && isSameItems(last.rows, frs)) {
+                return last.rows
+            }
+            vo.filterLast = { mark, filterall: cloneDeep(filterall), rows: frs }
 
             return frs
         },
@@ -1309,9 +1421,9 @@ export default {
 
             //style
             let style = {}
-            each(vo.kpRowStyle, function(v, k) {
-                let f = v
-                let d = get(params.data, k)
+            each(Object.keys(vo.kpRowStyle), function(k) {
+                let f = vo.kpRowStyle[k]
+                let d = getRowValue(params.data, k)
                 if (isfun(f)) {
                     style = merge(style, f(d))
                 }
@@ -1320,7 +1432,7 @@ export default {
             return style
         },
 
-        triggerRowDragChange: function(indFrom, indTo, row, rowsFull, keysBefore) {
+        triggerRowDragChange: function(indFrom, indTo, row, rowsFull) {
 
             let vo = this
 
@@ -1358,8 +1470,8 @@ export default {
                 //此處先同步, changeOpt其後再指派同一陣列(同參照不再通知), ag-grid之數據載入與rowsChange各仍只觸發一次
                 vo.rows = rs
 
-                //keys, 當下之opt.keys(終止回呼內可能已改, vo.keys待下一次Vue更新才跟上); opt.keys無效(含就地清空)時changeOpt不更新表格, 沿用回呼前表格採用之keysBefore(vo.keys與opt.keys為同一陣列, 就地清空時vo.keys亦空, 不可沿用)
-                let keys = isearr(get(vo, 'opt.keys')) ? vo.opt.keys : keysBefore
+                //keys, 當下之opt.keys(終止回呼內可能已改, vo.keys待下一次Vue更新才跟上); opt.keys無效(含就地清空)時changeOpt不更新表格, 沿用表格採用中之vo.keys(為副本, 不隨opt.keys之就地改動而變)
+                let keys = isearr(get(vo, 'opt.keys')) ? vo.opt.keys : vo.keys
 
                 //rows, 寫回後之列序依當下keys之投影(同getNowData: 各列cloneDeep後依keys提取, 就地修改不影響表格與opt.rows), 僅供回呼
                 let rows = pickRowsByKeys(map(rs, (r) => cloneDeep(r)), keys)
@@ -1421,14 +1533,11 @@ export default {
             //rowsFull, 須於呼叫端回呼(rowDragEnd)之前取得, 回呼可能已銷毀表格
             let rowsFull = getNodeRows(vo.getApi())
 
-            //keysBefore, 回呼前vo.keys之副本: vo.keys與opt.keys為同一陣列, 回呼內就地改動opt.keys(如清空)時vo.keys亦隨之改變, 故須先複製
-            let keysBefore = isarr(vo.keys) ? vo.keys.slice() : []
-
             //rowDragEnd
             vo.rowDragEnd(vo.iRowDragEnter, ind, row, rows)
 
             //triggerRowDragChange, rows(回呼前之投影)只供上列回呼, 寫回後之rows於內部依寫回後列序與當下opt.keys重取
-            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rowsFull, keysBefore)
+            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rowsFull)
 
         },
 
@@ -1474,14 +1583,11 @@ export default {
             //rowsFull, 須於呼叫端回呼(rowDragLeave)之前取得, 回呼可能已銷毀表格
             let rowsFull = getNodeRows(vo.getApi())
 
-            //keysBefore, 回呼前vo.keys之副本: vo.keys與opt.keys為同一陣列, 回呼內就地改動opt.keys(如清空)時vo.keys亦隨之改變, 故須先複製
-            let keysBefore = isarr(vo.keys) ? vo.keys.slice() : []
-
             //rowDragLeave
             vo.rowDragLeave(vo.iRowDragEnter, ind, row, rows)
 
             //triggerRowDragChange, rows(回呼前之投影)只供上列回呼, 寫回後之rows於內部依寫回後列序與當下opt.keys重取
-            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rowsFull, keysBefore)
+            vo.triggerRowDragChange(vo.iRowDragEnter, ind, row, rowsFull)
 
         },
 
@@ -2108,7 +2214,8 @@ export default {
             let vo = this
 
             //check, 由剪貼簿貼上
-            if (!(param.event.ctrlKey && param.event.code === 'KeyV')) {
+            //check, metaKey為macOS之Cmd鍵, 與ctrlKey同等
+            if (!((param.event.ctrlKey || param.event.metaKey) && param.event.code === 'KeyV')) {
                 return
             }
             //console.log('param', param)
@@ -2117,9 +2224,9 @@ export default {
             let showRowIndNow = param.rowIndex
             // console.log('showRowIndNow', showRowIndNow)
 
-            //showColKeyNow
-            let showColKeyNow = param.column.colId
-            // console.log('showColKeyNow', showColKeyNow)
+            //column, 直接以Column物件指定起點欄, 使欄位key重複時仍為按鍵當下之那一欄
+            let column = param.column
+            // console.log('column', column)
 
             //stopEditing, 停止cell的編輯狀態
             vo.getApi().stopEditing()
@@ -2129,16 +2236,16 @@ export default {
             vo.dataPasted = ''
 
             //pasteText
-            vo.pasteText(dataPasted, showRowIndNow, showColKeyNow)
+            vo.pasteText(dataPasted, showRowIndNow, column)
 
         },
 
         /**
-         * 將試算表(Excel等)複製儲存格所得之純文字貼至表格，以鍵盤Ctrl+V貼上時亦由本函數處理；須表格存在，元件或ag-grid銷毀後呼叫會拋錯
+         * 將試算表(Excel等)複製儲存格所得之純文字貼至表格，以鍵盤Ctrl+V(macOS為Cmd+V)貼上時亦由本函數處理，鍵盤貼上只採用發生於本表格內(含編輯中之儲存格)者；須表格存在，元件或ag-grid銷毀後呼叫會拋錯
          *
          * 文字之解析：列分隔為\r\n、\n、\r皆可，欄分隔為\t，各列欄數可不同；結尾恰一個列分隔不算一列，其餘空白列、空白儲存格與儲存格之頭尾空白皆保留；以"起首且有成對之結尾"，引號內含列分隔或\t之儲存格，去除外層引號並將""還原為"，其餘儲存格之"照原文；text非字串或為空字串時不變更任何儲存格
          *
-         * 寫入：自起點格依畫面之列序與欄序(略過隱藏欄；起點在固定欄時只貼至固定欄，否則只貼至非固定欄)逐格寫入，空白儲存格寫入空字串，即清除該格原值；某列沒有給予之欄不變更；整列空白之列，複製多欄者各欄皆清除(該列仍有\t)，沒有\t者只有一個空白儲存格，只清除起點欄；沒有可寫入之儲存格時不更新表格；超出表格之列與欄略過；不可編輯之儲存格(opt.kpCellEditable)略過；值一律以字串寫入，不依原值型別轉換
+         * 寫入：自起點格依畫面之列序與欄序(略過隱藏欄；起點在固定欄時只貼至固定欄，否則只貼至非固定欄)逐格寫入，空白儲存格寫入空字串，即清除該格原值；某列沒有給予之欄不變更；整列空白之列，複製多欄者各欄皆清除(該列仍有\t)，沒有\t者只有一個空白儲存格，只清除起點欄；沒有可寫入之儲存格時不更新表格；超出表格之列與欄略過；不可編輯之儲存格(opt.kpCellEditable)略過；opt.keys內重複之key只寫入其第一欄；值一律以字串寫入，不依原值型別轉換
          *
          * 2.1.103(含)以前會先去除全文與各列之頭尾空白(含\t)並捨棄空白列，致首欄空白之列左移一欄、列尾之空白儲存格不變更、空白列之後各列上移，且以首列之欄數為全部列之欄數；其後版本依上述規則
          *
@@ -2174,66 +2281,45 @@ export default {
                 return
             }
 
-            //mShowColKeys
+            //mShowCols, 依畫面欄序(含隱藏欄)之各欄Column物件, 以下皆以Column物件(非colId)逐欄判斷
             // let mShowColKeys = vo.gridOptions.columnApi.getAllGridColumns()
             let mShowCols = api.getAllGridColumns() //gridOptions.columnApi已歸入api, 並須通過ref取得
-            let mShowColKeys = map(mShowCols, (v, k) => {
-                // console.log('v', v, v.getId)
-                return v.getId()
-            })
-            // console.log('mShowColKeys', mShowColKeys)
 
             //check
-            if (size(mShowColKeys) === 0) {
+            if (size(mShowCols) === 0) {
                 //console.log('無有效之當前顯示數據')
                 return
             }
 
-            //cs
-            // let cs = vo.gridOptions.columnApi.getColumnState()
-            let cs = api.getColumnState() //gridOptions.columnApi已歸入api, 並須通過ref取得
-            // console.log('cs', cs)
-
-            //kpHide, kpPinned
-            let kpHide = {}
-            let kpPinned = {}
-            each(cs, (v) => {
-                kpHide[v.colId] = v.hide
-                kpPinned[v.colId] = !isnull(v.pinned)
-            })
-            //console.log('kpHide', kpHide)
-            //console.log('kpPinned', kpPinned)
+            //columnStart, 起點欄: 未給予時為首欄, 給予Column物件(鍵盤貼上)時直接使用, 給予欄位key時取對應之欄, 查無對應欄時為null(不貼上)
+            let bGivenCol = !isnull(showColKeyNow)
+            let columnStart = mShowCols[0]
+            if (bGivenCol) {
+                columnStart = mShowCols.indexOf(showColKeyNow) >= 0 ? showColKeyNow : findColumn(api, showColKeyNow)
+            }
 
             //check
-            if (kpHide[showColKeyNow]) {
-                //console.log('貼於禁止編輯的儲存格, 強制取消')
+            if (!columnStart) {
                 return
             }
 
-            //pasteOnPinned
-            let pasteOnPinned = null
-            if (kpPinned[showColKeyNow]) {
-                pasteOnPinned = showColKeyNow
+            //check
+            if (bGivenCol && !columnStart.isVisible()) {
+                //console.log('貼於隱藏欄, 強制取消')
+                return
             }
-            //console.log('pasteOnPinned', pasteOnPinned)
 
-            //kpColumn, 各欄之ag-grid Column物件, 供isCellEditable逐儲存格判斷; 寫入以colId為資料鍵, 故只收colId與field相同者
-            //opt.keys重複時ag-grid以<key>_1為第二欄之colId, 其讀取之field仍為<key>, 寫入colId會新增另一屬性或覆蓋他欄, 故該欄不貼上(同修前)
-            let kpColumn = {}
-            each(mShowCols, (v) => {
-                if (get(v.getColDef(), 'field') === v.getId()) {
-                    kpColumn[v.getId()] = v
-                }
-            })
-            //console.log('kpColumn', kpColumn)
+            //pasteOnPinned, 起點在固定欄時只貼至固定欄, 否則只貼至非固定欄; 未給予起點欄者視為貼至非固定欄
+            let pasteOnPinned = bGivenCol && columnStart.isPinned()
+            //console.log('pasteOnPinned', pasteOnPinned)
 
             //onEditableError, editable函數拋錯時視為不可編輯, 同一次貼上同一欄只於console說明一次, 避免大量列時洗版
             //預設只輸出固定詞彙、欄位key(結構)與錯誤類別, 不輸出使用者函數所拋出之訊息原文(可能含該列之值)與堆疊(R28); 原文只隨logDetail、funLog之細節交出; 拋出之值為無原型物件等亦由diag.brief處理, 不再轉字串
-            let kpEditableError = {}
+            let kpEditableError = new Set()
             let onEditableError = (colKey) => {
                 return (err) => {
-                    if (!kpEditableError[colKey]) {
-                        kpEditableError[colKey] = true
+                    if (!kpEditableError.has(colKey)) {
+                        kpEditableError.add(colKey)
                         logErr(vo, '[w-aggrid-vue] pasteText: kpCellEditable threw, the cell is treated as not editable', err, { colKey })
                     }
                 }
@@ -2246,9 +2332,6 @@ export default {
             //default
             if (isnull(showRowIndNow)) {
                 showRowIndNow = 0
-            }
-            if (isnull(showColKeyNow)) {
-                showColKeyNow = mShowColKeys[0]
             }
 
             //pasteRowMax, pasteColMax, 各列欄數可不同, 故取各列之最大欄數
@@ -2264,61 +2347,40 @@ export default {
             let rows = vo.rows //記憶體得用原始記憶體, 否則applyTransaction會無法找到原始數據物件進行更新
             let updateRows = []
             let writes = []
-            for (let ii = 0; ii < size(mShowColKeys); ii++) {
-                let v = mShowColKeys[ii]
-                //console.log('v', v)
+            for (let ii = 0; ii < size(mShowCols); ii++) {
+                let column = mShowCols[ii]
+                //console.log('column', column)
 
                 //check
-                if (kpHide[v]) {
+                if (!column.isVisible()) {
                     continue //數據貼到隱藏欄位故跳過
                 }
 
                 //check
-                if (pasteOnPinned) { //貼於固定欄位時
-                    if (kpPinned[v]) {
-                        if (pasteOnPinned === v) { //v !== pasteOnPinned
-                            //console.log('已貼到固定欄位')
-                            pasteOnPinned = true //已貼到固定欄位, 強制修改為true
-                        }
-                        else if (pasteOnPinned === true) {
-                            //console.log('已貼過固定欄位, 允許貼至其他固定欄位')
-                        }
-                        else {
-                            //console.log('雖然是貼到固定欄位, 但尚未貼到原本固定欄位, 強制取消')
-                            continue
-                        }
-                    }
-                    else {
-                        //console.log('貼於固定欄位時, 數據只允許貼到該固定欄位上', pasteOnPinned, v)
-                        continue //貼於固定欄位時, 數據只允許貼到該固定欄位上
-                    }
-                }
-                else { //不是貼於固定欄位時
-                    if (kpPinned[v]) {
-                        //console.log('不是貼於固定欄位時, 數據貼到固定欄位則跳過', pasteOnPinned, v, kpPinned[v])
-                        continue //不是貼於固定欄位時, 數據貼到固定欄位則跳過
-                    }
+                if (column.isPinned() !== pasteOnPinned) {
+                    continue //貼於固定欄位時, 數據只允許貼到固定欄位上; 不是貼於固定欄位時, 數據貼到固定欄位則跳過
                 }
 
                 //add i
-                if (v === showColKeyNow) {
+                if (column === columnStart) {
                     i = 0
                 }
-                else if (i >= 0) { //當出現>=0就代表已經找到showColKey
+                else if (i >= 0) { //當出現>=0就代表已經找到起點欄
                     i += 1
                 }
 
                 //modify data
                 if (i >= 0 && i < pasteColMax) {
                     let pasteColInd = i
-                    let trueColKey = v
+                    let trueColKey = getColumnKey(column)
                     // console.log('pasteColInd', pasteColInd, 'trueColKey', trueColKey)
 
-                    //column, onError
-                    let column = kpColumn[trueColKey]
-                    if (!column) {
-                        continue //colId與field不同之欄(opt.keys重複)不貼上, i的增加還是得照常處理
+                    //check, opt.keys重複時只貼至該key之第一欄, 其餘各欄讀取同一鍵, 貼上會覆蓋第一欄之值, 故跳過, i的增加還是得照常處理
+                    if (findColumn(api, trueColKey) !== column) {
+                        continue
                     }
+
+                    //onError
                     let onError = onEditableError(trueColKey)
 
                     for (let j = 0; j < pasteRowMax; j++) {
@@ -2362,7 +2424,7 @@ export default {
 
             //save, 並只紀錄需變更的rows; 寫入判斷可否編輯所依之那一列(node.data), 不以node.id索引vo.rows: filterall生效時rowData為過濾後之子集, node.id為子集索引, 與vo.rows索引不同; node.data與vo.rows之列為同一物件(applyTransaction亦依此比對)
             each(writes, ([node, trueColKey, pasteValue]) => {
-                node.data[trueColKey] = pasteValue
+                setRowValue(node.data, trueColKey, pasteValue)
                 updateRows.push(node.data)
             })
 
@@ -2398,6 +2460,9 @@ export default {
             //redrawRows, 因資料變更不會觸發getRowStyle, 給自行redrawRows
             api.redrawRows()
 
+            //flushAllAnimationFrames, 重建之各列其儲存格內容由ag-grid排至下一幀才填入, 於此立即填入, 避免編輯後整表空白一幀
+            api.flushAllAnimationFrames()
+
         },
 
         keys2columns: function(keys) {
@@ -2412,6 +2477,20 @@ export default {
                 //key
                 o.field = key
 
+                //valueGetter, valueSetter, 只給與物件內建成員同名(如'constructor'、'__proto__')之欄: ag-grid以data[field]讀寫, 列無此鍵時會讀到內建成員, 故改以getRowValue、setRowValue讀寫; 其餘欄不給, 因給予valueGetter之欄ag-grid不推斷資料型別(影響編輯器)
+                if (key in Object.prototype) {
+                    o.valueGetter = function(params) {
+                        return getRowValue(params.data, key)
+                    }
+                    o.valueSetter = function(params) {
+                        if (getRowValue(params.data, key) === params.newValue) {
+                            return false
+                        }
+                        setRowValue(params.data, key, params.newValue)
+                        return true
+                    }
+                }
+
                 //text
                 o.headerName = vo.kpHead[key]
 
@@ -2424,40 +2503,7 @@ export default {
                     o.comparator = funHeadSortMethod
                 }
                 else if (funHeadSortMethod === 'auto') {
-                    o.comparator = function(valueA, valueB, nodeA, nodeB, isInverted) {
-
-                        //若值無效
-                        let sA = iser(valueA)
-                        let sB = iser(valueB)
-                        if (sA && sB) {
-                            return 0
-                        }
-                        if (sA) {
-                            return -1
-                        }
-                        if (sB) {
-                            return 1
-                        }
-
-                        //若值為數字
-                        if (isnum(valueA) && isnum(valueB)) {
-                            return cdbl(valueA) - cdbl(valueB)
-                        }
-
-                        //若值為字串, 先比長度越小越前面, 長度相同則用localeCompare比較
-                        if (isestr(valueA) && isestr(valueB)) {
-                            let lenA = size(valueA)
-                            let lenB = size(valueB)
-                            if (lenA !== lenB) {
-                                return lenA - lenB
-                            }
-                            else {
-                                return valueA.localeCompare(valueB)
-                            }
-                        }
-
-                        return 0 //不比較
-                    }
+                    o.comparator = autoComparator
                 }
 
                 //filter, 欄位標題右邊的選單按鈕, 可使用數字過濾器'agNumberColumnFilter'或文字過濾器'agTextColumnFilter'
@@ -2469,10 +2515,7 @@ export default {
                     else if (t === 'time') {
                         o.filter = 'agDateColumnFilter'
                     }
-                    else if (t === 'set') {
-                        o.filter = 'agSetColumnFilter'
-                    }
-                    else { //其他皆為num
+                    else { //num, 無效值已於changeOpt改為預設
                         o.filter = 'agNumberColumnFilter'
                     }
                 }
@@ -2573,7 +2616,7 @@ export default {
                 }
 
                 //funColSpan
-                let funColSpan = vo.kpColSpan[key]
+                let funColSpan = getOwn(vo.kpColSpan, key)
 
                 //colSpan
                 if (isfun(funColSpan)) {
@@ -2584,30 +2627,22 @@ export default {
                         let row = get(params, 'data', {})
 
                         //value
-                        let value = get(row, key)
+                        let value = getRowValue(row, key)
 
                         //funColSpan
                         let i = funColSpan(value, key, row, params)
 
-                        //check
-                        if (!isnum(i)) {
-                            i = 1
+                        //check, 有效者為1以上之整數(含整數字串), 其餘(小數、0、負數、NaN、Infinity等)視為1
+                        if (!ispint(i, { useLimitSafe: true })) {
+                            return 1
                         }
 
-                        //cint
-                        i = cint(i)
-
-                        //check
-                        if (i < 1) {
-                            i = 1
-                        }
-
-                        return i
+                        return cint(i)
                     }
                 }
 
                 //funCellFormat
-                let funCellFormat = vo.kpCellFormat[key]
+                let funCellFormat = getOwn(vo.kpCellFormat, key)
 
                 //valueFormatter, 值的格式化(如小數位)於ag-grid之valueFormatter層處理, 使顯示與下載走同一字串(community版無剪貼簿模組, 不涉及複製); 排序與過濾仍依原值(ag-grid過濾器讀原值, 數值過濾須維持數值比較)
                 if (isfun(funCellFormat)) {
@@ -2649,17 +2684,18 @@ export default {
                 let cellStyle = {
                     'text-align': vo.kpCellAlignH[key] //add align
                 }
-                let funColStyle = vo.kpColStyle[key]
+                let funColStyle = getOwn(vo.kpColStyle, key)
                 if (isfun(funColStyle)) {
                     cellStyle = merge(cellStyle, funColStyle()) //add col style
                 }
                 o.cellStyle = cellStyle
 
                 //fix
-                if (isbol(vo.kpHeadFixLeft[key])) {
+                let headFixLeft = getOwn(vo.kpHeadFixLeft, key)
+                if (isbol(headFixLeft)) {
 
                     //pinned
-                    o.pinned = vo.kpHeadFixLeft[key] ? 'left' : ''
+                    o.pinned = headFixLeft ? 'left' : ''
 
                     // //suppressSizeToFit, true代表禁止欄位被sizeColumnsToFit, 因有pinned也需能resize與自動調整寬度, 故取消此功能
                     // if (vo.kpHeadFixLeft[key]) {
@@ -2669,39 +2705,69 @@ export default {
                 }
 
                 //width, 內容物超過width不會自動撐開
-                if (isnum(vo.kpHeadWidth[key])) {
-                    let w = cdbl(vo.kpHeadWidth[key])
-                    o.width = w
+                let headWidth = cvWidth(getOwn(vo.kpHeadWidth, key))
+                if (!isnull(headWidth)) {
+                    o.width = headWidth
                 }
 
                 //minWidth, ag-grid設定minWidth還是會自動被處理調整成寬度, 例如minWidth給150, 實際會依照內容長度轉成width如200, 而內容物超過轉換後的width不會自動撐開
-                if (isnum(vo.defHeadMinWidth)) {
+                if (!isnull(vo.defHeadMinWidth)) {
                     o.minWidth = vo.defHeadMinWidth
                 }
 
                 //maxWidth
-                if (isnum(vo.defHeadMaxWidth)) {
+                if (!isnull(vo.defHeadMaxWidth)) {
                     o.maxWidth = vo.defHeadMaxWidth
                 }
 
                 //rowDrag
-                let rowDrag = false //default
-                if (isbol(vo.kpRowDrag[key])) {
-                    rowDrag = vo.kpRowDrag[key]
+                let rowDrag = getOwn(vo.kpRowDrag, key)
+                if (!isbol(rowDrag)) {
+                    rowDrag = false //default
                 }
                 o.rowDrag = rowDrag
 
                 //hide
-                let hide = false //default
-                if (isbol(vo.kpHeadHide[key])) {
-                    hide = vo.kpHeadHide[key]
+                let hide = getOwn(vo.kpHeadHide, key)
+                if (!isbol(hide)) {
+                    hide = false //default
                 }
                 o.hide = hide
 
                 return o
             })
 
+            //shown, 曾以showKeys切換欄位者沿用其顯示與隱藏及欄序, 否則重給欄位定義時會還原為opt之設定; 未記錄之欄依opt之設定並置於最後
+            let shown = vo.shown
+            if (shown) {
+                each(cs, (o) => {
+                    o.hide = shown.hide.has(o.field) ? shown.hide.get(o.field) : o.hide
+                })
+                let getOrder = (o) => {
+                    let i = shown.order.indexOf(o.field)
+                    return i >= 0 ? i : size(shown.order)
+                }
+                cs.sort((a, b) => getOrder(a) - getOrder(b)) //sort為穩定排序, 同序者維持opt.keys之順序
+            }
+
             return cs
+        },
+
+        syncShown: function() {
+            //console.log('methods syncShown')
+
+            let vo = this
+
+            //showKeys之結果於opt變更後沿用, 僅於opt.keys或opt.kpHeadHide之內容改變(以內容比對, 非參照)時改以新設定為準
+            let base = {
+                keys: vo.keys,
+                kpHeadHide: cloneDeep(vo.kpHeadHide),
+            }
+            if (!isEqual(base, vo.shownBase)) {
+                vo.shownBase = base
+                vo.shown = null
+            }
+
         },
 
         changeOpt: function() {
@@ -2748,14 +2814,13 @@ export default {
             }
 
             //setobj
+            //回傳無原型物件: 各key皆寫為自有鍵(含'__proto__'), 且查無之key恆為undefined
             function setobj(keys, def, kpobj) {
-                let o = {}
+                let o = Object.create(null)
                 each(keys, function(key) {
                     let h = def(key)
                     if (isobj(kpobj)) {
-                        if (haskey(kpobj, key)) {
-                            h = kpobj[key]
-                        }
+                        h = getOwn(kpobj, key, h)
                     }
                     o[key] = h
                 })
@@ -2769,8 +2834,13 @@ export default {
             }
             vo.autoFitColumn = autoFitColumn
 
-            //keys
-            vo.keys = vo.opt.keys
+            //keys, 取opt.keys之副本, 使元件採用中之欄位只於opt變更時改變, 不隨使用端就地改動其陣列而與表格不一致; 內容相同時沿用原副本, 避免其參照改變而重新過濾
+            //keysOpt保留原陣列之參照並於此讀取, 使就地改動(push、splice等)仍觸發本函數而更新表格, 含opt本身非響應式者
+            vo.keysOpt = vo.opt.keys
+            let keys = vo.keysOpt.slice()
+            if (!isEqual(keys, vo.keys)) {
+                vo.keys = keys
+            }
 
             //kpHead
             vo.kpHead = setobj(vo.keys,
@@ -2844,17 +2914,31 @@ export default {
 
             //defHeadFilterType
             vo.defHeadFilterType = 'num'
-            if (arrHas(vo.opt.defHeadFilterType, ['num', 'text', 'time', 'set'])) {
+            if (HEAD_FILTER_TYPES.indexOf(vo.opt.defHeadFilterType) >= 0) {
                 vo.defHeadFilterType = vo.opt.defHeadFilterType
             }
+            else if (isGiven(vo.opt.defHeadFilterType)) {
+                logUseDefaultOpt(vo, 'defHeadFilterType', vo.opt.defHeadFilterType, `'num'`)
+            }
 
-            //kpHeadFilterType
-            vo.kpHeadFilterType = setobj(vo.keys,
+            //kpHeadFilterType, 各欄之值未給予或無效時皆採用defHeadFilterType
+            let kpHeadFilterType = setobj(vo.keys,
                 function(key) {
                     return vo.defHeadFilterType
                 },
                 vo.opt.kpHeadFilterType
             )
+            each(vo.keys, (key) => {
+                let t = kpHeadFilterType[key]
+                if (HEAD_FILTER_TYPES.indexOf(t) >= 0) {
+                    return
+                }
+                if (isGiven(t)) {
+                    logUseDefaultOpt(vo, 'kpHeadFilterType[<key>]', t, 'opt.defHeadFilterType', { colKey: key })
+                }
+                kpHeadFilterType[key] = vo.defHeadFilterType
+            })
+            vo.kpHeadFilterType = kpHeadFilterType
 
             //defHeadDrag
             vo.defHeadDrag = true
@@ -2935,16 +3019,10 @@ export default {
             }
 
             //defHeadMinWidth
-            vo.defHeadMinWidth = null
-            if (isnum(vo.opt.defHeadMinWidth)) {
-                vo.defHeadMinWidth = vo.opt.defHeadMinWidth
-            }
+            vo.defHeadMinWidth = cvWidth(vo.opt.defHeadMinWidth)
 
             //defHeadMaxWidth
-            vo.defHeadMaxWidth = null
-            if (isnum(vo.opt.defHeadMaxWidth)) {
-                vo.defHeadMaxWidth = vo.opt.defHeadMaxWidth
-            }
+            vo.defHeadMaxWidth = cvWidth(vo.opt.defHeadMaxWidth)
 
             //kpHeadWidth
             vo.kpHeadWidth = {}
@@ -3108,10 +3186,11 @@ export default {
             }
 
             //localeText, 未給予(null、undefined)用內建字典且不提示; 非物件時提示並用內建字典; 值非字串之鍵略過並提示(R01)
-            let localeText = {}
+            let localeText = Object.create(null)
             if (isGiven(vo.opt.localeText)) {
                 if (isobj(vo.opt.localeText)) {
-                    each(vo.opt.localeText, (v, k) => {
+                    each(Object.keys(vo.opt.localeText), (k) => {
+                        let v = vo.opt.localeText[k]
                         if (isstr(v)) {
                             localeText[k] = v
                         }
@@ -3135,6 +3214,9 @@ export default {
                 logUseDefaultOpt(vo, 'showOverlayWhenFilteredEmpty', vo.opt.showOverlayWhenFilteredEmpty, 'true')
             }
             vo.showOverlayWhenFilteredEmpty = showOverlayWhenFilteredEmpty
+
+            //syncShown, 須於產生columns之前
+            vo.syncShown()
 
             //columns, 需放在給予rows之前, 避免給予rows沒有column設定
             vo.columns = vo.keys2columns(vo.keys)
@@ -3368,13 +3450,18 @@ export default {
             let keys_nouse = difference(keys_old, keys_new)
             // console.log('keys_nouse', keys_nouse)
 
-            //csn, 僅給colId與hide, 不回灌getColumnState之width、sort、pinned等其他欄位狀態
+            //csn, 僅給colId與hide, 不回灌getColumnState之width、sort、pinned等其他欄位狀態; colId須由欄位key對應之Column物件取得, 未知之key無對應者略過
             let csn = []
+            let push = (key, hide) => {
+                each(findColumns(api, key), (col) => {
+                    csn.push({ colId: col.getColId(), hide })
+                })
+            }
             each(keys_new, function(key) {
-                csn.push({ colId: key, hide: false })
+                push(key, false)
             })
             each(keys_nouse, function(key) {
-                csn.push({ colId: key, hide: true }) //未顯示column改為隱藏
+                push(key, true) //未顯示column改為隱藏
             })
             // console.log('csn', csn)
 
@@ -3384,6 +3471,13 @@ export default {
                 state: csn,
                 applyOrder,
             })
+
+            //shown, 記錄套用後各欄之顯示與隱藏及欄序, 供其後opt變更時沿用, 詳syncShown與keys2columns
+            let cols = api.getAllGridColumns()
+            vo.shown = {
+                hide: new Map(map(cols, (col) => [getColumnKey(col), !col.isVisible()])),
+                order: map(cols, getColumnKey),
+            }
 
         },
 
@@ -3401,10 +3495,11 @@ export default {
             //fm, 以同步之getFilterModel取各欄生效中之過濾模型(含隱藏欄); 不使用getColumnFilterInstance, 其對未啟用過濾之欄與不存在之key永不resolve
             let fm = api.getFilterModel()
 
-            //flts, 依vo.keys之順序輸出(getFilterModel之鍵序為過濾器之建立順序), 以fm[key]取值(key含'.'時lodash get會解析為路徑)
+            //flts, 依vo.keys之順序輸出(getFilterModel之鍵序為過濾器之建立順序); 模型以colId為鍵, 故由欄位key對應之Column物件取colId
             let flts = []
             each(vo.keys, (key) => {
-                let md = fm[key]
+                let column = findColumn(api, key)
+                let md = column ? getOwn(fm, column.getColId()) : null
                 if (iseobj(md)) {
                     flts.push(md)
                 }
@@ -3444,7 +3539,7 @@ export default {
 
             //setModel, 表格建立時無數據列者須待首批數據列載入後才完成(ag-grid型別推斷期間排隊)
             // ft.setModel(null)
-            await api.setColumnFilterModel(key, null) //setModel改為setColumnFilterModel
+            await api.setColumnFilterModel(findColumn(api, key) || key, null) //setModel改為setColumnFilterModel
 
             //api, 等待期間表格可能已銷毀, 重新取得
             api = getApiOrThrow(vo, 'clearHeadFilter')
@@ -3505,7 +3600,7 @@ export default {
 
             //setModel, 表格建立時無數據列者須待首批數據列載入後才完成(ag-grid型別推斷期間排隊)
             // ft.setModel(m)
-            await api.setColumnFilterModel(key, m) //setModel改為setColumnFilterModel
+            await api.setColumnFilterModel(findColumn(api, key) || key, m) //setModel改為setColumnFilterModel
 
             //api, 等待期間表格可能已銷毀, 重新取得
             api = getApiOrThrow(vo, 'setHeadFilter')
@@ -3527,9 +3622,7 @@ export default {
             let cols = api.getAllDisplayedColumns() //gridOptions.columnApi已歸入api, 並須通過ref取得
 
             //show keys
-            let keys = map(cols, (col) => {
-                return col.getColId()
-            })
+            let keys = map(cols, getColumnKey)
 
             return keys
         },
@@ -3680,7 +3773,7 @@ export default {
          * @param {Object} [opt.kpColumnFormat={}] 輸入各欄於Excel之儲存格格式物件，鍵為欄位key、值為格式代碼字串(例如'@'為文字、'0.00'為2位小數)，套用於整欄，含表頭與其後尚無資料之儲存格，未指定之欄為通用格式；下載之檔欲填寫後上傳時，文字欄給'@'可使輸入之'1-3'、'0780809014'、'1.10'維持原文字，不被Excel轉為日期或數值。格式只影響顯示與其後輸入之解讀，不改變寫出之值；依opt.funGetKeysHook處理後之欄序對應，opt.funGetMatHook增刪或調換欄時不隨之調整，其給予帶style鍵之儲存格者該格以其style為準；格式代碼原樣寫入，不檢查是否為Excel可接受者，預設{}
          * @param {String} [opt.fileName='data.xlsx'] 輸入檔名字串，非字串或空字串時為'data.xlsx'，無副檔名時自動補'.xlsx'，預設'data.xlsx'
          * @param {String} [opt.sheetName='data'] 輸入分頁名稱字串，須為字串且符合Excel規則(至多31字且以UTF-16碼元計，表情符號與擴充B區漢字各計2字；不含[ ] : * ? / \、首尾非單引號、非History)，不符或非字串時為'data'，預設'data'
-         * @returns {Array} 回傳下載內容之二維陣列(opt.funGetMatHook處理後)，未經opt.funGetMatHook改寫之儲存格中null為空字串、布林值為'true'或'false'、物件與陣列為JSON字串
+         * @returns {Array} 回傳下載內容之二維陣列(opt.funGetMatHook處理後)，未經opt.funGetMatHook改寫之儲存格中null與undefined為空字串、數值與字串原樣、布林值為'true'或'false'、NaN與±Infinity為同名字串('NaN'、'Infinity'、'-Infinity')、Date為不帶引號之ISO 8601字串(UTC，例'1970-01-01T00:00:00.000Z')、物件與陣列為JSON字串
          * @throws {Error} 下列情形同步拋錯且不產生檔案，訊息前綴為'[w-aggrid-vue] downloadData: '：掛鉤回傳Promise('<掛鉤名> must return synchronously, Promise is not supported')、opt.funGetKeysHook未回傳陣列或含非字串之key、無可下載欄位('no downloadable keys')、opt.funGetLtdtHook未回傳陣列或含非物件之列、opt.funGetMatHook未回傳二維陣列或全為空列、最終二維陣列超過Excel單一分頁之上限('too many rows, ...'為含表頭列超過1048576列，'too many columns, ..., invalid row[i]'為任一列超過16384欄)；掛鉤與opt.kpCellFormat之函數自身拋錯時原樣拋出；觸發下載後之寫檔失敗僅以'[w-aggrid-vue] downloadData: can not write excel file'記錄於console，無法回報
          */
         downloadData: function(opt = {}) {
@@ -3695,13 +3788,13 @@ export default {
         /**
          * 開啟上傳視窗讀取Excel檔案，並以其數據取代或附加於表格數據
          *
-         * 須於使用者操作(例如點擊)之事件處理函數內呼叫，否則瀏覽器不開啟選檔視窗，回傳之Promise亦不會結束。讀檔規則：讀取.xlsx之指定分頁，首列為表頭，表頭須與opt.keys完全相同(含大小寫與空白)或經表格之opt.kpConvertKeysWhenUploadData轉換，空表頭之欄略過，表頭重複或轉換後同名時後者覆蓋；整列皆無值之列略過，含空字串儲存格之列或只有無表頭欄有值之列讀為空白列；值一律讀為字串，日期儲存格讀為'YYYY-MM-DDTHH:mm:ss.SSS'(即Excel儲存格之年月日時分秒，不含時區，與執行環境時區無關)，日期型之表頭亦同。寫入時只保留opt.keys之欄，缺欄之值為空字串；個別空白列照常寫入，全部列皆空白時拒絕；附加模式會重建既有之列物件。多次呼叫時依完成先後寫入，後完成者覆蓋。上傳屬程式化之整表資料取代或附加，不受opt.kpCellEditable約束(kpCellEditable只約束使用者之互動編輯，如雙擊、F2、鍵入與貼上)，不可編輯之欄與列同樣會被寫入
+         * 須於使用者操作(例如點擊)之事件處理函數內呼叫，否則瀏覽器不開啟選檔視窗，回傳之Promise亦不會結束。讀檔規則：讀取.xlsx之指定分頁，首列為表頭，表頭須與opt.keys完全相同(含大小寫與空白)或經表格之opt.kpConvertKeysWhenUploadData轉換，空表頭之欄略過，表頭重複或轉換後同名時後者覆蓋；整列皆無值之列略過，含空字串儲存格之列或只有無表頭欄有值之列讀為空白列；值一律讀為字串，日期儲存格讀為'YYYY-MM-DDTHH:mm:ss.SSS'(即Excel儲存格之年月日時分秒，不含時區，與執行環境時區無關)，日期型之表頭亦同。寫入時只保留opt.keys之欄，缺欄之值為空字串；個別空白列照常寫入，全部列皆空白時拒絕；附加模式會重建既有之列物件。多次呼叫時各次獨立完成，依完成先後寫入，後完成者覆蓋，故宜於前一次結束後才再呼叫。上傳屬程式化之整表資料取代或附加，不受opt.kpCellEditable約束(kpCellEditable只約束使用者之互動編輯，如雙擊、F2、鍵入與貼上)，不可編輯之欄與列同樣會被寫入
          *
          * @param {Object} [opt={}] 輸入設定物件，未給予或非物件時為{}，各鍵未給予或非指定之值或型態時皆使用預設，有給予但無效時於console提示，預設{}
          * @param {Function} [opt.beforeUpload=null] 輸入寫入表格前之數據處理函數，輸入為讀取Excel所得(已依表格之opt.kpConvertKeysWhenUploadData轉換鍵值)之各列物件陣列，無數據列時為空陣列；須回傳處理後之數據陣列，或resolve為該陣列之Promise(含thenable)，各列須為物件(可為空物件)；欲中止上傳時拋錯或回傳rejected Promise，其錯誤原樣reject且保持參照；非函數時視為未給予，預設null
          * @param {Number|String} [opt.parseSheetInd=0] 輸入讀取Excel檔案之第幾個分頁之非負整數，可為整數字串，依活頁簿分頁順序且含隱藏分頁，未給予或無效時為0，預設0
          * @param {String} [opt.uploadMode='replace'] 輸入上傳模式字串，可選'replace'(取代表格數據)、'append'(附加於表格數據之後)，未給予或無效時為'replace'，預設'replace'
-         * @returns {Promise} 回傳Promise，resolve回傳上傳後之表格數據陣列，與opt.rows為同一陣列，resolve時表格已更新，opt.rowsChange於其後觸發；reject時本方法不寫入表格數據(beforeUpload自身對外之改動不回復)，亦不觸發opt.rowsChange。reject之值：本方法產生者為錯誤物件{ msg, err }，msg為下列代碼，err為說明(除'no file'、'can not read excel'與'can not read file'外皆以'[w-aggrid-vue] uploadData: '為前綴)：使用者於選檔視窗取消時msg為'no file'、err為'file selection was canceled'，此時未呼叫beforeUpload，呼叫端可依msg判斷為取消而不提示；選檔或讀取檔案失敗(例如檔案過大)時msg為'can not read file'、err為wsemi之錯誤物件；無法讀取Excel時msg為'can not read excel'；指定之分頁不存在時msg為'can not get data from sheet'；beforeUpload回傳值不合約定時msg為'invalid beforeUpload return'；無可寫入之列或全部列於opt.keys之值皆為空時msg為'no data'，呼叫端可視為無作為；無任一列有opt.keys之值時(例如首列非表頭、表頭與opt.keys不符、讀到隱藏分頁)msg為'no matching keys'。beforeUpload自身拋錯或reject時，其錯誤原樣reject且保持參照
+         * @returns {Promise} 回傳Promise，resolve回傳上傳後之表格數據陣列，與opt.rows為同一陣列，resolve時表格已更新，隨即呼叫pasteText、downloadDisplayData、uploadData等皆以新數據為準，opt.rowsChange於其後觸發；reject時本方法不寫入表格數據(beforeUpload自身對外之改動不回復)，亦不觸發opt.rowsChange。reject之值：本方法產生者為錯誤物件{ msg, err }，msg為下列代碼，err為說明(除'no file'、'can not read excel'與'can not read file'外皆以'[w-aggrid-vue] uploadData: '為前綴)：使用者於選檔視窗取消時msg為'no file'、err為'file selection was canceled'，此時未呼叫beforeUpload，呼叫端可依msg判斷為取消而不提示；選檔或讀取檔案失敗(例如檔案過大)時msg為'can not read file'、err為wsemi之錯誤物件；無法讀取Excel時msg為'can not read excel'；指定之分頁不存在時msg為'can not get data from sheet'；beforeUpload回傳值不合約定時msg為'invalid beforeUpload return'；無可寫入之列或全部列於opt.keys之值皆為空時msg為'no data'，呼叫端可視為無作為；無任一列有opt.keys之值時(例如首列非表頭、表頭與opt.keys不符、讀到隱藏分頁)msg為'no matching keys'。beforeUpload自身拋錯或reject時，其錯誤原樣reject且保持參照
          */
         uploadData: async function(opt = {}) {
             //console.log('methods uploadData', opt)
@@ -3805,13 +3898,9 @@ export default {
             if (iseobj(vo.kpConvertKeysWhenUploadData)) {
                 rows = map(rows, (row) => {
                     let t = {}
-                    each(row, (v, k) => {
-                        let rk = k
-                        let rv = v
-                        if (haskey(vo.kpConvertKeysWhenUploadData, k)) {
-                            rk = vo.kpConvertKeysWhenUploadData[k]
-                        }
-                        t[rk] = rv
+                    each(Object.keys(row), (k) => {
+                        let rk = getOwn(vo.kpConvertKeysWhenUploadData, k, k)
+                        setRowValue(t, rk, row[k])
                     })
                     return t
                 })
@@ -3845,10 +3934,10 @@ export default {
                 return Promise.reject(newErr('no data', 'there is no row to upload'))
             }
 
-            //check, 無任一列有keys之值(取值同pickRowsByKeys之get), 例如首列非表頭、表頭與keys不符、未設kpConvertKeysWhenUploadData或讀到隱藏分頁
+            //check, 無任一列有keys之值(取值同pickRowsByKeys), 例如首列非表頭、表頭與keys不符、未設kpConvertKeysWhenUploadData或讀到隱藏分頁
             let bMatch = some(rows, (row) => {
                 return some(keys, (key) => {
-                    return !isundefined(get(row, key))
+                    return !isundefined(getRowValue(row, key))
                 })
             })
             if (!bMatch) {
@@ -3858,7 +3947,7 @@ export default {
             //check, 全部列於keys之值皆為空(''、null、undefined), 與w-table-vue判定無有效數據之準則相同; 個別空白列照常寫入
             let bAllEmpty = every(rows, (row) => {
                 return every(keys, (key) => {
-                    let v = get(row, key)
+                    let v = getRowValue(row, key)
                     return v === '' || isnull(v) || isundefined(v)
                 })
             })
@@ -3903,6 +3992,11 @@ export default {
             //需使用set強制更新外部opt物件的rows並再同步更新至內部rows, 否則外面數據會沒更動
             set(vo, `opt.rows`, rows)
 
+            //內部rows(vo.rows)與opt.rows同步為同一陣列, 並等表格套用後才完成, 使完成後立即呼叫之pasteText、downloadDisplayData、uploadData等皆以新列為準
+            //opt非響應式者(例如父層以計算屬性或模板內之物件給予)set後不會觸發changeOpt, 只靠此處更新表格; 表格已不存在(選檔期間元件已銷毀)者只寫回opt.rows即完成
+            vo.rows = rows
+            await vo.$nextTick()
+
             // //rowsChange, rows是內部已更新數據, 直接用於回傳函數
             // vo.rowsChange(rows) //agRowDataUpdated也會觸發並再觸發rowsChange, 故此處不觸發
 
@@ -3914,8 +4008,9 @@ export default {
 
             let vo = this
 
-            //filterall
+            //filterall, hasFilterall
             let filterall = vo.filterall
+            let hasFilterall = vo.hasFilterall
 
             //flts, 為取得當下(觸發後之下一個更新週期)之過濾狀態
             let flts = null
@@ -3936,7 +4031,7 @@ export default {
             }
 
             //isFilter
-            let isFilter = isestr(filterall) || size(flts) > 0
+            let isFilter = hasFilterall || size(flts) > 0
 
             //filterChange
             vo.filterChange({

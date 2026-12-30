@@ -29,12 +29,13 @@
                 rows: [{ a: 'a0', b: 'b0', c: 'c0' }, { a: 'a1', b: 'b1', c: 'c1' }],
             }, ext || {})
         }
-        //各案例: [表格 ref, 貼上之文字, 起始之畫面列索引, 起始欄 key]
+        //各案例: [表格 ref, 貼上之文字, 起始之畫面列索引, 起始欄 key], 後兩者可不給
         window.__cases = {
             PA1_plain: ['p1', '1\t2\n3\t4', 0, 'a'],
             PA2_sorted: ['p2', '9', 0, 'a'],
             PA3_hiddenCol: ['p3', '1\t2', 0, 'a'],
             PA4_readonlyCol: ['p4', '1\t2\t3', 0, 'a'],
+            PA9_noStart: ['p1', '1\t2\n3\t4'],
         }
         window.__case = null
         window.__out = null

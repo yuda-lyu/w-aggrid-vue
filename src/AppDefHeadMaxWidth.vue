@@ -53,7 +53,7 @@ export default {
             'opt': {
                 keys: ['make', 'model', 'price'],
                 defHeadMaxWidth: 150, //拖曳欄寬度可看到最小寬度限定為150
-                kpHeadFilterType: { //default: num (num,text,time,set)
+                kpHeadFilterType: { //default: num (num,text,time)
                     'make': 'text',
                     'model': 'text',
                     'price': 'num',

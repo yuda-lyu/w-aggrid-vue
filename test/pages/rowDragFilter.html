@@ -17,7 +17,7 @@
     <script>
         Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
 
-        //rows: a 為列識別(逐筆相異且可拖曳)、b 可編輯(逐筆相異)、k 為過濾分組(偶數列 p、奇數列 q, 供 filterall 取多列子集)、note 不在 keys 內
+        //rows: a 為列識別(逐筆相異且可拖曳)、b 可編輯(逐筆相異)、k 為隱藏欄且作過濾分組(偶數列 p、奇數列 q, 供 filterall 取多列子集)、note 不在 keys 內
         let mkRows = function() {
             let rows = []
             for (let i = 0; i < 5; i++) {
@@ -63,7 +63,8 @@
                 return {
                     opt: {
                         d1: {
-                            keys: ['a', 'b'],
+                            keys: ['a', 'b', 'k'],
+                            kpHeadHide: { k: true },
                             kpRowDrag: { a: true },
                             kpCellEditable: { a: false, b: true },
                             kpHeadFilterType: { a: 'text', b: 'text' },

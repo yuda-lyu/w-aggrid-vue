@@ -15,7 +15,7 @@ import { dragRow } from './tools/dragLib.mjs'
 
 let tmp = useTmpDir('e2e-rowDragFilter')
 
-//宿主頁 d1 之原列(note、k 不在 keys 內; k 偶數列 p、奇數列 q)
+//宿主頁 d1 之原列(k 為隱藏欄, 偶數列 p、奇數列 q; note 不在 keys 內)
 let R = [0, 1, 2, 3, 4].map((i) => ({ a: `a${i}`, b: `b${i}`, k: i % 2 === 0 ? 'p' : 'q', note: `n${i}` }))
 let order = (inds) => inds.map((i) => R[i])
 let A = (inds) => inds.map((i) => `a${i}`)

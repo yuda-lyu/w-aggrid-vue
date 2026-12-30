@@ -163,7 +163,7 @@ let cases = [
         id: 'RW13',
         where: 'cb',
         act: 'keysClear',
-        title: '終止回呼內宿主就地清空 opt.keys(splice(0),使其無效; 元件之 vo.keys 與 opt.keys 為同一陣列而一併被清空): rowDragChange 之 rows 沿用回呼前表格採用之 keys(a、b)之投影,不得為空陣列(外審 #2)',
+        title: '終止回呼內宿主就地清空 opt.keys(splice(0),使其無效): rowDragChange 之 rows 沿用回呼前表格採用之 keys(a、b)之投影,不得為空陣列(外審 #2)',
         exp: {
             end: { labels: G.end, change: 1, rc: 1 },
             leave: { labels: G.leave, change: 1, rc: 1 },

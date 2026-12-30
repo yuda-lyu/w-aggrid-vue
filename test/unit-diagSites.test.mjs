@@ -1,6 +1,6 @@
 //診斷輸出(console)之站點全集鎖(規則帳本 R28; 依跨套件規格〈診斷輸出與遮罩〉D1 單一實作、D2 預設不輸出資料值)
 //層級 unit-: 只讀原始碼與建置設定(node, 不起瀏覽器); 輸出之實際內容由 api-consoleNoValues、e2e-consoleNoValues 驗
-//範圍: 發布之元件碼 src/components/*(dist 由 toolg/gDistRollupComps.mjs 只打包 src/components/WAggridVue.vue); src/App*.vue 為範例即文件(R18), 不在 dist, 不屬套件輸出
+//範圍: 發布之元件碼 src/components/* 與其共用函數 src/js/*(dist 由 toolg/gDistRollupComps.mjs 只打包 src/components/WAggridVue.vue); src/App*.vue 為範例即文件(R18), 不在 dist, 不屬套件輸出
 import assert from 'assert'
 import fs from 'fs'
 import path from 'path'
@@ -90,7 +90,7 @@ let count = (code, re) => (code.match(re) || []).length
 let vueFull = read('src/components/WAggridVue.vue')
 let vueScript = vueFull.slice(vueFull.indexOf('<script>'), vueFull.lastIndexOf('</script>'))
 let F = stripCode(vueScript).replace(/\r\n/g, '\n') //檔案為 CRLF, 正規式比對以 LF 為準
-let others = fs.readdirSync(path.join(root, 'src', 'components')).filter((f) => f !== 'WAggridVue.vue' && /\.(mjs|js|vue)$/.test(f))
+let others = ['components', 'js'].flatMap((fd) => fs.readdirSync(path.join(root, 'src', fd)).filter((f) => f !== 'WAggridVue.vue' && /\.(mjs|js|vue)$/.test(f)).map((f) => path.join('src', fd, f)))
 
 describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
 
@@ -108,11 +108,11 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(F.length < vueScript.length && F.includes('function downloadCore('))
     })
 
-    it('DS1 R28 元件碼(src/components/*)去註解後直接呼叫 console 之站點為 0(一切輸出經單一出口 diagOf)', function() {
+    it('DS1 R28 元件碼(src/components/*、src/js/*)去註解後直接呼叫 console 之站點為 0(一切輸出經單一出口 diagOf)', function() {
         assert.strictEqual(count(F, /\bconsole\s*\.\s*\w+\s*\(/g), 0, '元件碼不得直接呼叫 console')
         assert.strictEqual(count(F, /\bconsole\b/g), 0, '元件碼不得引用 console(含別名、解構)')
         for (let f of others) {
-            let c = stripCode(read(path.join('src', 'components', f)))
+            let c = stripCode(read(f))
             assert.strictEqual(count(c, /\bconsole\b/g), 0, `${f} 不得引用 console`)
         }
     })
@@ -129,11 +129,11 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(/const DIAG_CFG = \{ safeKeys: \['valueShape', 'localeKey', 'colKey'\] \}/.test(F))
     })
 
-    it('DS3 R28 站點全集: 27 個輸出呼叫點皆為 logUseDefault 14、logUseDefaultOpt 3、logErr 6、logFixed 4, 且第一引數皆為元件實例 vo', function() {
+    it('DS3 R28 站點全集: 30 個輸出呼叫點皆為 logUseDefault 14、logUseDefaultOpt 5、logErr 7、logFixed 4, 且第一引數皆為元件實例 vo', function() {
         let calls = (name) => count(F, new RegExp(`\\b${name}\\(`, 'g')) - count(F, new RegExp(`function ${name}\\(`, 'g'))
         //withVo: 以 vo 為第一引數之呼叫點(函式定義之參數列亦為 (vo, ..., 扣除之)
         let withVo = (name) => count(F, new RegExp(`\\b${name}\\(vo, `, 'g')) - count(F, new RegExp(`function ${name}\\(vo, `, 'g'))
-        let expect = { logUseDefault: 14, logUseDefaultOpt: 3, logErr: 6, logFixed: 4 }
+        let expect = { logUseDefault: 14, logUseDefaultOpt: 5, logErr: 7, logFixed: 4 }
         for (let [name, n] of Object.entries(expect)) {
             assert.strictEqual(calls(name), n, `${name} 之呼叫點數`)
             assert.strictEqual(withVo(name), n, `${name} 之呼叫皆以 vo 為第一引數(opt 於輸出時才讀)`)
@@ -154,7 +154,7 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(/diag\.brief\(err\)/.test(e) && /\(\) => err\)/.test(e), e)
         //logErr 與 logFixed 之 label(第 2 引數, 字串字面值)只可內插固定之代碼: name(方法名)、k(已移除之鍵名常數表之鍵)、slotName(同表之值); 不得內插錯誤、值或訊息
         let labels = [...F.matchAll(/\b(logErr|logFixed)\(vo, (`[^`]*`|'[^']*')/g)].map((m) => m[2])
-        assert.strictEqual(labels.length, 10, `logErr 6 加 logFixed 4 之 label 數: ${labels.length}`)
+        assert.strictEqual(labels.length, 11, `logErr 7 加 logFixed 4 之 label 數: ${labels.length}`)
         for (let lb of labels) {
             for (let m of lb.matchAll(/\$\{([^}]*)\}/g)) {
                 assert.ok(['name', 'k', 'slotName'].includes(m[1].trim()), `label 內插了非固定代碼 \${${m[1]}}: ${lb}`)
