@@ -233,6 +233,45 @@ describe('e2e-filterall:全表過濾逐欄比對顯示文字(R33)', function() {
         assertNoErrors(ctx)
     })
 
+    it('FA12 讀取某欄之值即拋錯者該欄視為空文字: 其餘欄照常比對, 表格照常顯示, 只說明一次且不含錯誤原文', async function() {
+        //首列與未凍結之列之自有取值函數於建立表格時即由 ag-grid、Vue 讀取(與過濾無關), 故拋錯者置於第 2 列起, 自有取值函數者將列凍結
+        let cfgs = {
+            '取值函數在原型上': () => {
+                class Row {
+                    constructor(a) {
+                        this.a = a
+                    }
+
+                    get x() {
+                        throw new Error('secret-read')
+                    }
+                }
+                return [{ id: 'g1', raw: true, filterall: 'k', opt: { keys: ['x', 'a'], kpHeadHide: { x: true }, defHeadFilterType: 'text', rows: [{ x: 'v', a: 'k1' }, new Row('q'), new Row('k2')] } }]
+            },
+            '取值函數為自有, 列已凍結': () => {
+                let mk = (a) => Object.freeze(Object.defineProperty({ a }, 'x', {
+                    enumerable: true,
+                    get: () => {
+                        throw new Error('secret-read')
+                    }
+                }))
+                return [{ id: 'g1', raw: true, filterall: 'k', opt: { keys: ['x', 'a'], kpHeadHide: { x: true }, defHeadFilterType: 'text', rows: [{ x: 'v', a: 'k1' }, mk('q'), mk('k2')] } }]
+            },
+        }
+        for (let [name, cfg] of Object.entries(cfgs)) {
+            let page = await open(cfg)
+            await waitCells(page, 'g1', [['k1'], ['k2']])
+            let hits = ctx.logs.filter((l) => l.text.includes('filterall'))
+            assert.deepEqual(hits.map((l) => l.text), ['[w-aggrid-vue] filterall: reading the value threw, the cell is treated as empty {colKey: x, errType: Error}'], name)
+            assert.ok(!JSON.stringify(ctx.logs).includes('secret-read'), name)
+            assert.deepEqual(ctx.pageErrors, [], name)
+            await setFilterall(page, 'q')
+            await waitCells(page, 'g1', [['q']])
+            await ctx.close()
+        }
+        ctx = null
+    })
+
     it('FA11 過濾中宿主就地改值而留下之列不變時, 畫面依新值更新', async function() {
         let page = await open(cfg)
         await setFilterall(page, 'x')

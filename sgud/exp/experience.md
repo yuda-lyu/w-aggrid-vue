@@ -63,6 +63,15 @@
 - **剪貼簿之換行隨平台而異**:Windows 之 Chromium 以頁面寫入純文字時將 `\n` 一律轉為 `\r\n`,測試之儲存格內換行因此為 `\r\n`;預期值依 `process.platform` 決定,元件照原文保留.
 - **不依賴 dist 之驗法**:改 src 而不得改 dist 時,以 `test/tools/srcDist.mjs` 自 src 打包至暫存夾,`E2E_DIST_DIR` 指向該夾即可跑全部經 `openPage` 之測試;修前版(現行 dist)與逐點改回之版本亦以同一變數餵入.
 
+### 2.14 欄位取值與選項提示統一(R01、R32、R33、R35、R37,2027-01-01 ag2014)
+
+- **「整個表格不顯示」之成因以讀取者之堆疊判定,不以推論**:列之欄位讀取即拋錯而表格不顯示時,在該取值函數內記下呼叫堆疊,才看出除過濾外另有兩處讀取——ag-grid 建立欄位時以第一列推斷資料型別(`inferCellDataType`),ag-grid-vue 對 props 之 deep 監看會走訪各列之自有欄位(凍結之列除外).測試若讓全部列皆拋錯,修好過濾後表格仍開不起來,看似沒有修好;拋錯者應放第 2 列起,自有取值函數者把列凍結.
+- **元件(`.vue`)之函數與方法可於 node 執行**:`test/tools/vueScript.mjs` 執行 `<script>`,取得未匯出之模組層函數與 methods、computed,以假實例呼叫.選項讀取改用 `getOptReader` 前後之採用值比對即以此進行:新舊兩版之元件碼各跑 12 鍵 × 57 值共 684 格,不到 1 秒;同一比對以真瀏覽器逐格開頁約需 20 分鐘.比對前先確認每鍵之結果至少有 3 種,否則「全部相同」不能證明什麼.
+- **事件晚多少,以 microtask 與計時器兩種標記夾住**:於變更後先等 `$nextTick` 與其後 20 個 microtask,再看事件是否已到;`rowChecked([])` 皆在其後之計時器到達(ag-grid 之事件以 `setTimeout` 送出).毫秒數隨機器負載而變,文件只寫「計時器」.
+- **待驗之主張先實測再寫入文件**:原以為改變欄位、隱藏欄或固定欄也會清空勾選,實測只有換列陣列與改變 `filterall` 才會;原以為非物件之列改用共用函數後畫面變空白,實測畫面由 ag-grid 自行取值而不變,變的是 `getNowData` 與下載.
+- **驗「退回欄 id」與「以文字查數值 key」兩條路徑者,欄 id 須與 key 之文字不同**:欄 id 恰等於該文字時,拿掉其中一條路徑仍由另一條補上而全綠(VF15 原為此,改回舊寫法才發現).
+- **單元測試於每案前 `getOptReader.resetWarned()`**:提示每行程一次,不重設者同一行程內第二次執行即紅,機械變異檢查之單一行程模式因此逐批作廢而退回逐行程(每項由毫秒級變為約 5 秒).
+
 ## 3. 相依套件之非顯而易見行為
 
 ### wsemi
@@ -91,6 +100,7 @@
 
 ### ag-grid community 31.3.4
 
+- **欄位定義之值為 null 者依鍵而異**:`getColDefValue` 以 `colDef[key] != null` 判斷,`sortable: null` 取其預設 true(仍可排序);`filter`、`floatingFilter`、`editable` 為 null 者等同關閉.對照表之值為 null 時之逐項結果見規則帳本 R32.
 - `getColumnState()` 之順序不反映固定欄位置;畫面欄序要用 `getAllDisplayedColumns()`(與 ag-grid 匯出相同).本套件 `kpHeadFixLeft` 會設 `pinned: 'left'`,w-table-vue 之 `fixIds` 即轉為 kpHeadFixLeft.
 - valueFormatter 之 row 為 `params.data`(完整列),下載時格式化函數也必須拿完整來源列,否則讀其他欄之格式化結果會與畫面不同.
 - `getApi()` 在元件銷毀後回 null;掛載後、gridReady 前 api 已存在.`downloadData` 不需要 grid api,可於表格就緒前呼叫.

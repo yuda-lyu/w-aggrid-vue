@@ -29,7 +29,7 @@
 <nav >
     
     
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#pasteText">pasteText</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#cvWidth">cvWidth</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getOwn">getOwn</a></li><li><a href="global.html#getRowValue">getRowValue</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li><li><a href="global.html#parsePasteText">parsePasteText</a></li><li><a href="global.html#setRowValue">setRowValue</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-WAggridVue.html">WAggridVue</a><ul class='methods'><li data-type='method'><a href="module-WAggridVue.html#downloadData">downloadData</a></li><li data-type='method'><a href="module-WAggridVue.html#downloadDisplayData">downloadDisplayData</a></li><li data-type='method'><a href="module-WAggridVue.html#pasteText">pasteText</a></li><li data-type='method'><a href="module-WAggridVue.html#showKeys">showKeys</a></li><li data-type='method'><a href="module-WAggridVue.html#uploadData">uploadData</a></li></ul></li></ul><h3>Global</h3><ul><li><a href="global.html#cvWidth">cvWidth</a></li><li><a href="global.html#genFindColumns">genFindColumns</a></li><li><a href="global.html#getLangText">getLangText</a></li><li><a href="global.html#getOwn">getOwn</a></li><li><a href="global.html#mergeRowDragRows">mergeRowDragRows</a></li><li><a href="global.html#parsePasteText">parsePasteText</a></li><li><a href="global.html#setRowValue">setRowValue</a></li></ul>
     
 </nav>
 
@@ -209,13 +209,13 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，預設各key值為false；以showKeys方法改變顯示之欄後，其後opt之變更中本物件與opt.keys之內容皆未變者保留showKeys之結果，任一內容改變時以新設定為準</td>
+        <td>輸入key對應head是否隱藏物件，預設各key值為false；以showKeys方法改變顯示之欄後，其後opt之變更中本物件與opt.keys之內容皆未變者保留showKeys之結果，任一內容改變時以新設定為準；同一更新週期內先改變兩者之內容再呼叫showKeys者以showKeys為準，先呼叫showKeys再改變者以新設定為準。整個opt換成新物件時，元件於下一次更新才收到，須於$nextTick後再呼叫showKeys</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined</td>
+        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined；任一函數拋錯時該列不套用任何樣式(其餘各列照常)，並於console以error層級說明，同一份opt只說明一次</td>
     </tr><tr>
         <td><code>opt.kpRowDrag</code></td>
         <td>Object</td>
@@ -227,13 +227,13 @@
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算</td>
+        <td>輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯或回傳非陣列時視為沒有置頂列(既有之置頂列亦清除)，表格其餘照常顯示，並於console以error層級說明，兩種情形於同一份opt各只說明一次，下一次重算時照常再呼叫</td>
     </tr><tr>
         <td><code>opt.genRowsPinnBottom</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列、filterall改變不重算及拋錯之處置同opt.genRowsPinnTop；與置頂各自計次，每次改變各至多呼叫一次</td>
+        <td>輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列及filterall改變不重算同opt.genRowsPinnTop；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算；與置頂各自計次，每次改變各至多呼叫一次</td>
     </tr><tr>
         <td><code>opt.kpColStyle</code></td>
         <td>Object</td>
@@ -275,7 +275,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳值不經套件轉換直接使用(顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot)，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，空值之呈現由呼叫端於函數內自行決定；作用於顯示與下載(下載時row同為該列完整數據、params為null)，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳值不經套件轉換直接使用(顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot)，回傳null或undefined代表不格式化維持原值；函數拋錯時該格顯示原值，並於console以error層級說明，同一份opt只說明一次(下載時拋錯則由下載方法原樣拋出)；所有原值(含null、undefined、空字串)皆原樣傳入，空值之呈現由呼叫端於函數內自行決定；作用於顯示與下載(下載時row同為該列完整數據、params為null)，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpConvertKeysWhenUploadData</code></td>
         <td>Object</td>
@@ -311,7 +311,7 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入row checked之觸發事件，需使用kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，預設為()=>{}</td>
+        <td>輸入row checked之觸發事件，需使用kpHeadCheckBox開啟指定key的head與對應rows使用checkbox；勾選改變時以目前勾選之各列{ rowInd, rowIndShow, data }之陣列呼叫；已有勾選而換成新的opt.rows陣列或改變filterall時，勾選即清空並以空陣列呼叫，該次呼叫晚於變更之更新(於其後之計時器內執行，$nextTick時勾選已清空而尚未呼叫)；只改變keys、隱藏欄或固定欄而opt.rows為同一陣列者勾選保留，不呼叫；預設為()=>{}</td>
     </tr><tr>
         <td><code>opt.rowMouseEnter</code></td>
         <td>function</td>
@@ -389,13 +389,13 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否於console輸出遮罩後之細節，預設false。本套件於console輸出之診斷訊息(無效選項之提示、寫檔失敗、貼上時kpCellEditable函數拋錯、非預期之內部錯誤等)預設只輸出固定詞彙、鍵名(欄位key等結構)、值之形狀(例如'(string)'、'(array, length=3)'、'(keys: a,b)')與錯誤之類別及代碼，不輸出使用端給予之值、錯誤訊息原文與堆疊；設為true時改輸出細節(使用端給予之值或錯誤本體，經wsemi遮罩)，供除錯。其值須恰為true才生效；opt本身無效(非物件)時無從攜帶選項，依預設輸出；於每次輸出時才讀取，執行中變更即時生效</td>
+        <td>輸入是否於console輸出遮罩後之細節，預設false。本套件於console輸出之診斷訊息(無效選項之提示、寫檔失敗、使用端函數(kpCellFormat、kpRowStyle、genRowsPinnTop、kpCellEditable)拋錯、非預期之內部錯誤等)預設只輸出固定詞彙、鍵名(欄位key等結構)、值之形狀(例如'(string)'、'(array, length=3)'、'(keys: a,b)')與錯誤之類別及代碼，不輸出使用端給予之值、錯誤訊息原文與堆疊；設為true時改輸出細節(使用端給予之值或錯誤本體，經wsemi遮罩)，供除錯。其值須恰為true才生效；opt本身無效(非物件)時無從攜帶選項，依預設輸出；於每次輸出時才讀取，執行中變更即時生效。方法(downloadData、downloadDisplayData、uploadData、showKeys)之各選項無效之提示不受本選項影響，須於該次呼叫給予opt.debug為true才輸出，詳各方法</td>
     </tr><tr>
         <td><code>opt.funLog</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入診斷輸出函數，格式為(label, safe, detail)=>{}，預設null。給予函數時，本套件全部之診斷輸出(含固定詞彙之提示)皆只交給它而不寫console(logDetail不作用)，故給予空函數()=>{}即可關閉本套件全部console輸出；label為固定詞彙之訊息，safe為安全摘要物件(例如{ valueShape: '(string)' }、{ errType: 'Error', errCode: 'ENOENT' })，detail為遮罩後之細節(有細節之訊息才有第3個引數，如使用端給予之無效值或錯誤本體)，函數自身拋錯或回傳rejected之Promise不影響本套件(吞下)。例如：funLog: (label, safe, detail) => { 使用端之日誌 }</td>
+        <td>輸入診斷輸出函數，格式為(label, safe, detail)=>{}，預設null。給予函數時，本套件全部之診斷輸出(含固定詞彙之提示)皆只交給它而不寫console(logDetail不作用)，故給予空函數()=>{}即可關閉本套件全部console輸出；label為固定詞彙之訊息，safe為安全摘要物件(例如{ valueShape: '(string)' }、{ errType: 'Error', errCode: 'ENOENT' })，detail為遮罩後之細節(有細節之訊息才有第3個引數，如使用端給予之無效值或錯誤本體)，函數自身拋錯或回傳rejected之Promise不影響本套件(吞下)。方法之各選項無效之提示(該次呼叫之opt.debug為true時才有)於該次呼叫未另給opt.funLog時亦交給它，此時第2個引數為{ fn, reason, key }而無第3個引數。例如：funLog: (label, safe, detail) => { 使用端之日誌 }</td>
     </tr><tr>
         <td><code>height</code></td>
         <td>Number</td>
@@ -407,7 +407,7 @@
         <td>String|Number|Array</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之關鍵字，逐列以opt.keys各欄(含隱藏欄，不含不在opt.keys內之欄位)之顯示文字(同畫面，有opt.kpCellFormat者為格式化後之文字)逐欄比對，任一欄含有關鍵字即保留該列，區分大小寫，不跨欄比對；數字以其文字比對；給予陣列時任一關鍵字命中即保留；無效之關鍵字(空字串、null、undefined、NaN、布林值、物件)視同未給予，不過濾亦不關閉列拖曳，預設為''。【破壞性變更】版本晚於2.1.108：原以列之全部欄位(含不在opt.keys內者)原值串接為一個字串後比對</td>
+        <td>輸入對全表數據進行過濾之關鍵字，逐列以opt.keys各欄(含隱藏欄，不含不在opt.keys內之欄位)之顯示文字(同畫面，有opt.kpCellFormat者為格式化後之文字)逐欄比對，任一欄含有關鍵字即保留該列，區分大小寫，不跨欄比對；數字以其文字比對；讀取欄位值即拋錯者(例如自訂getter)該欄視為空文字，其餘欄照常比對，並於console說明；給予陣列時任一關鍵字命中即保留；無效之關鍵字(空字串、null、undefined、NaN、布林值、物件)視同未給予，不過濾亦不關閉列拖曳，預設為''。【破壞性變更】版本晚於2.1.108：原以列之全部欄位(含不在opt.keys內者)原值串接為一個字串後比對</td>
     </tr></tbody>
 </table>
 
@@ -601,13 +601,13 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應head是否隱藏物件，預設各key值為false；以showKeys方法改變顯示之欄後，其後opt之變更中本物件與opt.keys之內容皆未變者保留showKeys之結果，任一內容改變時以新設定為準</td>
+        <td>輸入key對應head是否隱藏物件，預設各key值為false；以showKeys方法改變顯示之欄後，其後opt之變更中本物件與opt.keys之內容皆未變者保留showKeys之結果，任一內容改變時以新設定為準；同一更新週期內先改變兩者之內容再呼叫showKeys者以showKeys為準，先呼叫showKeys再改變者以新設定為準。整個opt換成新物件時，元件於下一次更新才收到，須於$nextTick後再呼叫showKeys</td>
     </tr><tr>
         <td><code>opt.kpRowStyle</code></td>
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined</td>
+        <td>輸入key對應row style之物件，可設定各key欄之函數，函數給予cell值需回傳之row style，預設各key值為undefined；任一函數拋錯時該列不套用任何樣式(其餘各列照常)，並於console以error層級說明，同一份opt只說明一次</td>
     </tr><tr>
         <td><code>opt.kpRowDrag</code></td>
         <td>Object</td>
@@ -619,13 +619,13 @@
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算</td>
+        <td>輸入產生置頂rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置頂列陣列，預設為null；於表格就緒、儲存格編輯、貼上、列拖曳、上傳、opt或opt.rows換新、就地改動opt.rows(push、splice等，於更新完成後補算)、產生函數本身改變時，依當下之表內全部數據重算一次(ag-grid通報者於rowsChange之後)，產生函數由函數改為null時清除置頂列；僅filterall改變(數據未變)不重算；就地改動列內欄位值而無通知(未經儲存格編輯、貼上或換列)者無從得知，不重算，待下一次重算；產生函數拋錯或回傳非陣列時視為沒有置頂列(既有之置頂列亦清除)，表格其餘照常顯示，並於console以error層級說明，兩種情形於同一份opt各只說明一次，下一次重算時照常再呼叫</td>
     </tr><tr>
         <td><code>opt.genRowsPinnBottom</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列、filterall改變不重算及拋錯之處置同opt.genRowsPinnTop；與置頂各自計次，每次改變各至多呼叫一次</td>
+        <td>輸入產生置底rows函數，輸入為表內全部數據(opt.rows之全部列，不受表頭過濾、filterall與排序影響)，回傳置底列陣列，預設為null；重算時機、改為null時清除置底列及filterall改變不重算同opt.genRowsPinnTop；產生函數拋錯時錯誤交Vue之錯誤處理記為console error，該次不更新，下一次改變時再重算；與置頂各自計次，每次改變各至多呼叫一次</td>
     </tr><tr>
         <td><code>opt.kpColStyle</code></td>
         <td>Object</td>
@@ -667,7 +667,7 @@
         <td>Object</td>
         <td><code>{}</code></td>
         <td>No</td>
-        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳值不經套件轉換直接使用(顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot)，回傳null或undefined代表不格式化維持原值；所有原值(含null、undefined、空字串)皆原樣傳入，空值之呈現由呼叫端於函數內自行決定；作用於顯示與下載(下載時row同為該列完整數據、params為null)，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值，預設各key值為undefined</td>
+        <td>輸入key對應cell之值格式化函數物件，函數簽名為(value, key, row, params)，回傳顯示字串，回傳值不經套件轉換直接使用(顯示為文字，不解析為HTML，須顯示元素或樣式者使用cell-render slot)，回傳null或undefined代表不格式化維持原值；函數拋錯時該格顯示原值，並於console以error層級說明，同一份opt只說明一次(下載時拋錯則由下載方法原樣拋出)；所有原值(含null、undefined、空字串)皆原樣傳入，空值之呈現由呼叫端於函數內自行決定；作用於顯示與下載(下載時row同為該列完整數據、params為null)，排序與過濾仍依原值；與cell-render slot可並用，slot props之value為原值、valueFormatted為格式化值，預設各key值為undefined</td>
     </tr><tr>
         <td><code>opt.kpConvertKeysWhenUploadData</code></td>
         <td>Object</td>
@@ -703,7 +703,7 @@
         <td>function</td>
         <td><code>()=>{}</code></td>
         <td>No</td>
-        <td>輸入row checked之觸發事件，需使用kpHeadCheckBox開啟指定key的head與對應rows使用checkbox，預設為()=>{}</td>
+        <td>輸入row checked之觸發事件，需使用kpHeadCheckBox開啟指定key的head與對應rows使用checkbox；勾選改變時以目前勾選之各列{ rowInd, rowIndShow, data }之陣列呼叫；已有勾選而換成新的opt.rows陣列或改變filterall時，勾選即清空並以空陣列呼叫，該次呼叫晚於變更之更新(於其後之計時器內執行，$nextTick時勾選已清空而尚未呼叫)；只改變keys、隱藏欄或固定欄而opt.rows為同一陣列者勾選保留，不呼叫；預設為()=>{}</td>
     </tr><tr>
         <td><code>opt.rowMouseEnter</code></td>
         <td>function</td>
@@ -781,13 +781,13 @@
         <td>Boolean</td>
         <td><code>false</code></td>
         <td>No</td>
-        <td>輸入是否於console輸出遮罩後之細節，預設false。本套件於console輸出之診斷訊息(無效選項之提示、寫檔失敗、貼上時kpCellEditable函數拋錯、非預期之內部錯誤等)預設只輸出固定詞彙、鍵名(欄位key等結構)、值之形狀(例如'(string)'、'(array, length=3)'、'(keys: a,b)')與錯誤之類別及代碼，不輸出使用端給予之值、錯誤訊息原文與堆疊；設為true時改輸出細節(使用端給予之值或錯誤本體，經wsemi遮罩)，供除錯。其值須恰為true才生效；opt本身無效(非物件)時無從攜帶選項，依預設輸出；於每次輸出時才讀取，執行中變更即時生效</td>
+        <td>輸入是否於console輸出遮罩後之細節，預設false。本套件於console輸出之診斷訊息(無效選項之提示、寫檔失敗、使用端函數(kpCellFormat、kpRowStyle、genRowsPinnTop、kpCellEditable)拋錯、非預期之內部錯誤等)預設只輸出固定詞彙、鍵名(欄位key等結構)、值之形狀(例如'(string)'、'(array, length=3)'、'(keys: a,b)')與錯誤之類別及代碼，不輸出使用端給予之值、錯誤訊息原文與堆疊；設為true時改輸出細節(使用端給予之值或錯誤本體，經wsemi遮罩)，供除錯。其值須恰為true才生效；opt本身無效(非物件)時無從攜帶選項，依預設輸出；於每次輸出時才讀取，執行中變更即時生效。方法(downloadData、downloadDisplayData、uploadData、showKeys)之各選項無效之提示不受本選項影響，須於該次呼叫給予opt.debug為true才輸出，詳各方法</td>
     </tr><tr>
         <td><code>opt.funLog</code></td>
         <td>function</td>
         <td><code>null</code></td>
         <td>No</td>
-        <td>輸入診斷輸出函數，格式為(label, safe, detail)=>{}，預設null。給予函數時，本套件全部之診斷輸出(含固定詞彙之提示)皆只交給它而不寫console(logDetail不作用)，故給予空函數()=>{}即可關閉本套件全部console輸出；label為固定詞彙之訊息，safe為安全摘要物件(例如{ valueShape: '(string)' }、{ errType: 'Error', errCode: 'ENOENT' })，detail為遮罩後之細節(有細節之訊息才有第3個引數，如使用端給予之無效值或錯誤本體)，函數自身拋錯或回傳rejected之Promise不影響本套件(吞下)。例如：funLog: (label, safe, detail) => { 使用端之日誌 }</td>
+        <td>輸入診斷輸出函數，格式為(label, safe, detail)=>{}，預設null。給予函數時，本套件全部之診斷輸出(含固定詞彙之提示)皆只交給它而不寫console(logDetail不作用)，故給予空函數()=>{}即可關閉本套件全部console輸出；label為固定詞彙之訊息，safe為安全摘要物件(例如{ valueShape: '(string)' }、{ errType: 'Error', errCode: 'ENOENT' })，detail為遮罩後之細節(有細節之訊息才有第3個引數，如使用端給予之無效值或錯誤本體)，函數自身拋錯或回傳rejected之Promise不影響本套件(吞下)。方法之各選項無效之提示(該次呼叫之opt.debug為true時才有)於該次呼叫未另給opt.funLog時亦交給它，此時第2個引數為{ fn, reason, key }而無第3個引數。例如：funLog: (label, safe, detail) => { 使用端之日誌 }</td>
     </tr><tr>
         <td><code>height</code></td>
         <td>Number</td>
@@ -799,7 +799,7 @@
         <td>String|Number|Array</td>
         <td><code>''</code></td>
         <td>No</td>
-        <td>輸入對全表數據進行過濾之關鍵字，逐列以opt.keys各欄(含隱藏欄，不含不在opt.keys內之欄位)之顯示文字(同畫面，有opt.kpCellFormat者為格式化後之文字)逐欄比對，任一欄含有關鍵字即保留該列，區分大小寫，不跨欄比對；數字以其文字比對；給予陣列時任一關鍵字命中即保留；無效之關鍵字(空字串、null、undefined、NaN、布林值、物件)視同未給予，不過濾亦不關閉列拖曳，預設為''。【破壞性變更】版本晚於2.1.108：原以列之全部欄位(含不在opt.keys內者)原值串接為一個字串後比對</td>
+        <td>輸入對全表數據進行過濾之關鍵字，逐列以opt.keys各欄(含隱藏欄，不含不在opt.keys內之欄位)之顯示文字(同畫面，有opt.kpCellFormat者為格式化後之文字)逐欄比對，任一欄含有關鍵字即保留該列，區分大小寫，不跨欄比對；數字以其文字比對；讀取欄位值即拋錯者(例如自訂getter)該欄視為空文字，其餘欄照常比對，並於console說明；給予陣列時任一關鍵字命中即保留；無效之關鍵字(空字串、null、undefined、NaN、布林值、物件)視同未給予，不過濾亦不關閉列拖曳，預設為''。【破壞性變更】版本晚於2.1.108：原以列之全部欄位(含不在opt.keys內者)原值串接為一個字串後比對</td>
     </tr></tbody>
 </table>
 
@@ -939,7 +939,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3779">line 3779</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3887">line 3887</a>
     </li></ul></dd>
     
 
@@ -1048,7 +1048,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，未給予或非物件時為{}，各鍵未給予或非指定之值或型態時皆使用預設(掛鉤非函數時視為未給予)，有給予但無效時於console提示，預設{}</p>
+            <td class="description last"><p>輸入設定物件，未給予或非物件時為{}(後者於console提示)，各鍵未給予或非指定之值或型態時皆使用預設(掛鉤非函數時視為未給予)，預設{}</p>
                 <h6>Properties</h6>
                 
 
@@ -1111,7 +1111,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入欄位處理函數，輸入為欄位keys陣列之副本，可增刪或調整順序後回傳(可加入隱藏欄，數據列無該key時其值為空字串)，須回傳由非空字串組成之陣列，回傳空陣列代表無可下載欄位而拋錯，預設null</p></td>
+            <td class="description last"><p>輸入欄位處理函數，輸入為欄位keys陣列之副本，可增刪或調整順序後回傳(可加入隱藏欄，數據列無該key時其值為空字串)，須回傳由非空字串或有限數值組成之陣列，回傳空陣列代表無可下載欄位而拋錯，預設null</p></td>
         </tr>
 
     
@@ -1351,7 +1351,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入檔名字串，非字串或空字串時為'data.xlsx'，無副檔名時自動補'.xlsx'，預設'data.xlsx'</p></td>
+            <td class="description last"><p>輸入檔名字串，非字串或空字串時為'data.xlsx'，未以'.xlsx'結尾(不分大小寫)時自動補上，例如'v1.2'存為'v1.2.xlsx'，預設'data.xlsx'</p></td>
         </tr>
 
     
@@ -1391,7 +1391,87 @@
                 </td>
             
 
-            <td class="description last"><p>輸入分頁名稱字串，須為字串且符合Excel規則(至多31字且以UTF-16碼元計，表情符號與擴充B區漢字各計2字；不含[ ] : * ? / \、首尾非單引號、非History)，不符或非字串時為'data'，預設'data'</p></td>
+            <td class="description last"><p>輸入分頁名稱字串，須為字串且符合Excel規則(至多31字且以UTF-16碼元計，表情符號與擴充B區漢字各計2字；不含[ ] : * ? / \、首尾非單引號、非History)，不符或非字串時為'data'並於console提示，預設'data'</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>debug</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>false</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入是否提示無效之選項布林值，恰為true時，上列各鍵(opt.sheetName除外)有給予但無效者以<code>[w-aggrid-vue downloadData] invalid opt.&lt;鍵&gt;: must be ..., using default ...</code>提示，同一鍵同一原因於頁面載入期間只提示一次，預設false</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>funLog</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">function</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>null</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入接收opt.debug之提示之函數，格式為(msg, { fn, reason, key })=&gt;{}，未給予時交給表格之opt.funLog，皆未給予時以console.warn輸出，預設null</p></td>
         </tr>
 
     
@@ -1425,7 +1505,7 @@
 <dl>
     <dt>
         <div class="param-desc usertext">
-        <p>下列情形同步拋錯且不產生檔案，訊息前綴為'[w-aggrid-vue] downloadData: '：掛鉤回傳Promise('&lt;掛鉤名&gt; must return synchronously, Promise is not supported')、opt.funGetKeysHook未回傳陣列或含非字串之key、無可下載欄位('no downloadable keys')、opt.funGetLtdtHook未回傳陣列或含非物件之列、opt.funGetMatHook未回傳二維陣列或全為空列、最終二維陣列超過Excel單一分頁之上限('too many rows, ...'為含表頭列超過1048576列，'too many columns, ..., invalid row[i]'為任一列超過16384欄)；掛鉤與opt.kpCellFormat之函數自身拋錯時原樣拋出；觸發下載後之寫檔失敗僅以'[w-aggrid-vue] downloadData: can not write excel file'記錄於console，無法回報</p>
+        <p>下列情形同步拋錯且不產生檔案，訊息前綴為'[w-aggrid-vue] downloadData: '：掛鉤回傳Promise('&lt;掛鉤名&gt; must return synchronously, Promise is not supported')、opt.funGetKeysHook未回傳陣列或含非空字串、非有限數值之key、無可下載欄位('no downloadable keys')、opt.funGetLtdtHook未回傳陣列或含非物件之列、opt.funGetMatHook未回傳二維陣列或全為空列、最終二維陣列超過Excel單一分頁之上限('too many rows, ...'為含表頭列超過1048576列，'too many columns, ..., invalid row[i]'為任一列超過16384欄)；掛鉤與opt.kpCellFormat之函數自身拋錯時原樣拋出；觸發下載後之寫檔失敗僅以'[w-aggrid-vue] downloadData: can not write excel file'記錄於console，無法回報</p>
         </div>
     </dt>
     <dd></dd>
@@ -1498,7 +1578,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3742">line 3742</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3848">line 3848</a>
     </li></ul></dd>
     
 
@@ -1709,7 +1789,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line2257">line 2257</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line2320">line 2320</a>
     </li></ul></dd>
     
 
@@ -1954,6 +2034,378 @@
 
     
 
+    <h4 class="name" id="showKeys"><span class="type-signature"></span>showKeys<span class="signature">(keys_new, opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"></span></h4>
+
+    
+
+
+
+
+<dl class="details">
+    
+    <dt class="tag-description">Description:</dt>
+    <dd class="tag-description"><ul class="dummy"><li><p>改變顯示之欄位，keys_new內之欄顯示、其餘opt.keys之欄隱藏，被固定之欄不論順序皆顯示於固定區</p>
+<p>結果依呼叫當時之opt(含同一更新週期內已改變而尚未套用者)記錄，其後opt.keys與opt.kpHeadHide之內容皆未再改變者保留；任一內容於呼叫後改變時以新設定為準。整個opt換成新物件時，元件於下一次更新才收到，須於$nextTick後再呼叫</p></li></ul></dd>
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3511">line 3511</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <h5 class="h5-parameters">Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>keys_new</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入欲顯示之欄位key陣列，各元素須為非空字串，未知之key略過，空陣列代表全部隱藏</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>opt</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Object</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>{}</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入設定物件，未給予或非物件時為{}(後者於console提示)，預設{}</p>
+                <h6>Properties</h6>
+                
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>applyOrder</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>true</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入是否依keys_new之順序調整欄位順序布林值，false時僅切換顯示與隱藏，未給予或無效時為true，預設true</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>debug</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>false</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入是否提示無效之選項布林值，恰為true時，opt.applyOrder有給予但無效者以<code>[w-aggrid-vue showKeys] invalid opt.applyOrder: must be a boolean, using default true</code>提示，同一原因於頁面載入期間只提示一次，預設false</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>funLog</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">function</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>null</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入接收opt.debug之提示之函數，格式為(msg, { fn, reason, key })=&gt;{}，未給予時交給表格之opt.funLog，皆未給予時以console.warn輸出，預設null</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+            </td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5 class="h5-throws">Throws:</h5>
+
+        
+
+<dl>
+    <dt>
+        <div class="param-desc usertext">
+        <p>keys_new不合約定或表格不可用(尚未就緒或已銷毀)時拋錯，不改變欄位狀態</p>
+        </div>
+    </dt>
+    <dd></dd>
+    <dt>
+        <dl class="param-type">
+            <dt>
+                Type
+            </dt>
+            <dd>
+                
+<span class="param-type">Error</span>
+
+
+
+            </dd>
+        </dl>
+    </dt>
+    <dd></dd>
+</dl>
+
+
+    
+
+
+
+
+
+        
+            
+
+    
+
     <h4 class="name" id="uploadData"><span class="type-signature"></span>uploadData<span class="signature">(opt<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {Promise}</span></h4>
 
     
@@ -1971,7 +2423,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3799">line 3799</a>
+        <a href="components_WAggridVue.vue.html">components/WAggridVue.vue</a>, <a href="components_WAggridVue.vue.html#line3909">line 3909</a>
     </li></ul></dd>
     
 
@@ -2080,7 +2532,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入設定物件，未給予或非物件時為{}，各鍵未給予或非指定之值或型態時皆使用預設，有給予但無效時於console提示，預設{}</p>
+            <td class="description last"><p>輸入設定物件，未給予或非物件時為{}(後者於console提示)，各鍵未給予或非指定之值或型態時皆使用預設，預設{}</p>
                 <h6>Properties</h6>
                 
 
@@ -2230,6 +2682,86 @@
         </tr>
 
     
+
+        <tr>
+            
+                <td class="name"><code>debug</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Boolean</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>false</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入是否提示無效之選項布林值，恰為true時，上列各鍵有給予但無效者以<code>[w-aggrid-vue uploadData] invalid opt.&lt;鍵&gt;: must be ..., using default ...</code>提示，同一鍵同一原因於頁面載入期間只提示一次，預設false</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>funLog</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">function</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>null</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入接收opt.debug之提示之函數，格式為(msg, { fn, reason, key })=&gt;{}，未給予時交給表格之opt.funLog，皆未給予時以console.warn輸出，預設null</p></td>
+        </tr>
+
+    
     </tbody>
 </table>
 
@@ -2301,7 +2833,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 30 2026 14:58:28 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Fri Jan 01 2027 08:14:56 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

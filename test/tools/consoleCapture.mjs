@@ -32,9 +32,9 @@ export function captureConsole(page) {
 export const PREFIX = '[w-aggrid-vue]'
 
 
-//own, 只留本套件之輸出(第一引數為前綴字串開頭者); 其餘(ag-grid、瀏覽器之訊息)不計
+//own, 只留本套件之輸出(第一引數以 [w-aggrid-vue] 或方法選項提示之 [w-aggrid-vue <方法名>] 開頭者); 其餘(ag-grid、瀏覽器之訊息)不計
 export function own(items) {
-    return items.filter((m) => typeof m.args[0] === 'string' && m.args[0].startsWith(PREFIX))
+    return items.filter((m) => typeof m.args[0] === 'string' && /^\[w-aggrid-vue[\] ]/.test(m.args[0]))
 }
 
 

@@ -1,15 +1,16 @@
 //欄位 key 查找之共用函數(規則帳本 R32)與欄寬、過濾、排序之接線(R33、R36)
-//層級 unit-: getOwn、getRowValue、setRowValue、cvWidth 直接載入; 元件碼之站點以讀原始碼核對(node, 不起瀏覽器); 畫面行為由 e2e-ownKeys、e2e-filterall、e2e-optKeep 驗
+//層級 unit-: getOwn、setRowValue、cvWidth 直接載入, 取列值之 getRowValue 為 w-component-vue 之共用函數(其行為由該套件驗, 此處驗接線); 元件碼之站點以讀原始碼核對(node, 不起瀏覽器); 畫面行為由 e2e-ownKeys、e2e-filterall、e2e-optKeep 驗
 import assert from 'assert/strict'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import autoComparator from 'w-component-vue/src/js/autoComparator.mjs'
 import filterRowsByAll from 'w-component-vue/src/js/filterRowsByAll.mjs'
+import getRowValue from 'w-component-vue/src/js/getRowValue.mjs'
 import getOwn from '../src/js/getOwn.mjs'
-import getRowValue from '../src/js/getRowValue.mjs'
 import setRowValue from '../src/js/setRowValue.mjs'
 import cvWidth from '../src/js/cvWidth.mjs'
+import { loadVueScript } from './tools/vueScript.mjs'
 
 let root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 let vue = fs.readFileSync(path.join(root, 'src', 'components', 'WAggridVue.vue'), 'utf8').replace(/\r\n/g, '\n')
@@ -48,28 +49,24 @@ describe('unit-ownKeys:欄位 key 之查找(R32、R33、R36)', function() {
         assert.equal(getOwn({ a: 1 }, 'b'), undefined)
     })
 
-    //R32: 列之取值為字面鍵名; 內建成員名只認自有鍵; 以類別建立之列其 getter 照取
-    it('UK2 getRowValue 取列之字面鍵, 內建成員名只認自有鍵', function() {
-        for (let k of BUILTINS) {
-            assert.equal(getRowValue({ a: 1 }, k), undefined, k)
-            assert.equal(getRowValue(own([[k, 'v']]), k), 'v', k)
-        }
-        assert.equal(getRowValue({ a: { b: 1 } }, 'a.b'), undefined)
-        assert.equal(getRowValue({ 'a.b': 1 }, 'a.b'), 1)
-        assert.equal(getRowValue({ a: null }, 'a'), null)
-        class Row {
-            constructor() {
-                this.p = 2
-            }
-
-            get q() {
-                return this.p * 2
-            }
-        }
-        assert.equal(getRowValue(new Row(), 'q'), 4)
-        for (let r of [null, undefined]) {
-            assert.equal(getRowValue(r, 'a'), undefined)
-        }
+    //R32: 取列值之單一擁有者為 w-component-vue 之 getRowValue, 本套件不自寫; 元件碼各站點經同一函數
+    it('UK2 取列值匯入 w-component-vue 之 getRowValue, src 無自寫者; 各站點實際呼叫該函數', async function() {
+        assert.equal(code.split('import getRowValue from \'w-component-vue/src/js/getRowValue.mjs\'').length - 1, 1)
+        assert.ok(!fs.existsSync(path.join(root, 'src', 'js', 'getRowValue.mjs')), 'src/js 不得有自寫之 getRowValue')
+        assert.equal((code.match(/function getRowValue\(|let getRowValue =/g) || []).length, 0)
+        assert.equal((code.match(/\bgetRowValue\(/g) || []).length, 10, '站點數(規則帳本 R32)')
+        //以替身取代該匯入, 確認元件碼之取值即其回傳值
+        let calls = []
+        let { component } = await loadVueScript([], {
+            getRowValue: (row, key) => {
+                calls.push(key)
+                return `<${key}>`
+            },
+            downloadExcelFileFromData: async () => ({}),
+        })
+        let mat = component.methods.downloadData.call({ opt: {}, keys: ['a', 'constructor'], rows: [{ a: 1 }], kpHead: {}, kpCellFormat: {} }, {})
+        assert.deepEqual(mat, [['a', 'constructor'], ['<a>', '<constructor>']])
+        assert.ok(calls.includes('a') && calls.includes('constructor'))
     })
 
     //R32: 寫列為自有鍵, 不改變列之原型
@@ -133,11 +130,17 @@ describe('unit-ownKeys:欄位 key 之查找(R32、R33、R36)', function() {
             'row[k]', 'vo.kpRowStyle[k]', 'vo.opt.localeText[k]', //k 為 Object.keys 所得之自有鍵
         ])
         assert.equal(code.split('Object.create(null)').length - 1, 2, 'setobj 與 localeText 皆為無原型物件')
+
+        //由 key 找欄者經 genFindColumns: 逐欄查找者(showKeys、getFilters、pasteText)於迴圈外建一次, 其餘 2 站(setHeadFilter、clearHeadFilter)只查一欄
+        assert.equal(hits(/\bgenFindColumns\(/g).length, 1)
+        assert.equal(hits(/let findColumns = genFindColumnsByApi\(api\)/g).length, 3)
+        assert.equal(hits(/\bgenFindColumnsByApi\(/g).length, 5, '上列 3 站、findColumn 1 處與其定義')
+        assert.equal(hits(/\bfindColumn\(api, key\)/g).length, 3, '定義 1 處與使用 2 站')
     })
 
     //R33、R20、R06 接線: 過濾、排序、文字化皆用共用函數, 不自寫
     it('UK8 過濾、auto 排序、文字化匯入 w-component-vue 之共用函數, src 無自寫者', function() {
-        for (let n of ['filterRowsByAll', 'autoComparator', 'cvCellText']) {
+        for (let n of ['filterRowsByAll', 'autoComparator', 'cvCellText', 'getRowValue']) {
             assert.equal(code.split(`import ${n} from 'w-component-vue/src/js/${n}.mjs'`).length - 1, 1, n)
             assert.equal((code.match(new RegExp(`function ${n}\\(|let ${n} =`, 'g')) || []).length, 0, n)
         }

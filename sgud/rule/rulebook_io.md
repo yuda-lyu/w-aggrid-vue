@@ -10,7 +10,7 @@
 - **單一擁有者**:downloadCore(223).
 - **盤點**:`git grep -nE 'downloadCore\(|downloadExcelFileFromData\(' -- src/components/WAggridVue.vue`(4 筆:定義 223、寫檔 409、呼叫 2807 與 2832)
 - **站點**:兩個方法皆已套.
-- **測試**:`test/e2e-download-matrix.test.mjs`(27 格)、`test/e2e-download-extended.test.mjs`(104 格)、`test/e2e-examples-download.test.mjs` 之 EXD1–EXD3.
+- **測試**:`test/e2e-download-matrix.test.mjs`(27 格)、`test/e2e-download-extended.test.mjs`(108 格)、`test/e2e-examples-download.test.mjs` 之 EXD1–EXD3.
 - **來源**:2026-10-06 下載複審 Q7、R15、R19、R20.
 
 ### R13 下載與顯示數據之欄位與列來源
@@ -25,7 +25,7 @@
 
 | 行 | 位置 | 狀態 |
 |---|---|---|
-| — | showKeys(記錄套用後各欄之顯示與欄序,R35)、`findColumns`(由 key 找欄,R32) | 範圍外:非下載與顯示數據 |
+| — | showKeys(記錄套用後各欄之顯示與欄序,R35)、`genFindColumnsByApi`(由 key 找欄,用 `getColumns`,R32) | 範圍外:非下載與顯示數據 |
 | 2668 | getDisplayDataKeys | 已套 |
 | 2688 | getDisplayData | 已套 |
 | 2803 | downloadDisplayData | 已套 |
@@ -53,7 +53,7 @@
 ### R15 三個下載掛鉤之回傳契約;最終二維陣列之 Excel 上限
 
 - **規則**:皆須同步回傳.回傳 Promise 時先 `.catch(() => {})` 接手其 rejection(避免未處理之 rejection),再拋 `<掛鉤名> must return synchronously, Promise is not supported`.
-  - funGetKeysHook:陣列,元素為非空字串或有限之數字;通過後另存快照.非有限之數字(Infinity)拒絕:wsemi `ltdtkeys2mat` 於各列略去該欄而表頭不略,其後各欄錯位.結果為空陣列時拋 `no downloadable keys`,不還原為全部欄位.
+  - funGetKeysHook:陣列,元素為非空字串或有限之數字,不符者拋 `... must return an array of non-empty strings or finite numbers`;通過後另存快照.非有限之數字(Infinity)拒絕:wsemi `ltdtkeys2mat` 於各列略去該欄而表頭不略,其後各欄錯位.結果為空陣列時拋 `no downloadable keys`,不還原為全部欄位.
   - funGetLtdtHook:陣列,各列為非空物件(iseobj),錯誤訊息指出列索引;回傳 [] 合法(只輸出表頭).
   - funGetMatHook:二維陣列(外層為陣列且每列為陣列),至少一列非空.其儲存格值原樣交給寫檔器,套件不偵測、不轉換(同 R07 對呼叫端函數回傳值之裁示);寫檔器之轉換與失敗見第 6 節 #1、#10.
   - 無數據列時只輸出表頭 1 列,不得改(w-table-vue 以此提供表頭範本下載).
@@ -79,9 +79,10 @@
 - **站點**:downloadData、downloadDisplayData 皆經 downloadCore,已套.
 - **測試**:CF_none、CF_raw、CF_disp_moved、CF_keysHook、CF_headOnly、CF_hookMutate、CF_objStr、CF_objNull、CF_valBad、CF_unusedBad(`e2e-download-extended`;格式以 `test/tools/readXlsxParts.mjs` 直接讀 OOXML 原文).
 
-### R16 分頁名規則照抄 hucre
+### R16 分頁名規則照抄 hucre;檔名一律以 .xlsx 結尾
 
 - **規則**:downloadCore 之 sheetName 有效判準須與 wsemi 寫檔器 hucre 之 `validateSheetName` 完全一致;不符時用 'data' 並提示(R01).理由:hucre 拒絕時 wsemi 以 resolve 回 { error },同步介面無從得知,只能事前檢查.
+- **檔名**:fileName 未以 `.xlsx` 結尾(不分大小寫)者補上 `.xlsx`,如 `v1.2` 為 `v1.2.xlsx`、`x.xls` 為 `x.xls.xlsx`、`A.XLSX` 不變;補上時不提示.原只在檔名不含「.」時補(至 2.1.109).測試:Fn_noExt、Fn_dot、Fn_xls、Fn_upper 與 `test/unit-vueFuns.test.mjs`.
 - **單一擁有者**:hucre 之 `validateSheetName`(`node_modules/hucre/dist/_validate.mjs`);F 之 `bSheetName` 為其副本.同一規則兩處手寫屬刻意(寫檔失敗無法回報),以本條之逐項比對與 `test/unit-hucre-limits.test.mjs` 維持一致.
 - **盤點**:
   - 本套件:`git grep -n 'bSheetName' -- src/components/WAggridVue.vue`(2 筆:定義與判斷)
@@ -119,7 +120,7 @@
 - **盤點**:`git grep -nE '^[^/]*(await |Promise\.reject\(|pickRowsByKeys\(rows|set\(vo, .opt\.rows)' -- src/components/WAggridVue.vue`,取 uploadData 範圍內之 16 筆核對順序:第一個 await 為選檔;11 個 reject 皆在 pickRowsByKeys 之前;寫入在最後.範圍外之命中(其他方法之 await、pasteText 之寫入)不屬本條.
 - **站點**:uploadData,已套.
 - **多次呼叫**:前一次尚未選檔即再次呼叫者,各次獨立完成,依完成先後寫入(wsemi 1.9.132 之選檔函數各次用各自之元素);不加佇列.
-- **測試**:`test/e2e-upload-matrix.test.mjs`(上傳 62 格,含取消選檔 C_cancel)、`test/e2e-pasteUploadSync.test.mjs` 之 PS5～PS9(完成當下之同步)、PS10(前一次尚未選檔即再次呼叫)、`test/e2e-examples-upload.test.mjs`(官方範例 8 情境)、E17(銷毀後上傳).
+- **測試**:`test/e2e-upload-matrix.test.mjs`(上傳 63 格,含取消選檔 C_cancel)、`test/e2e-pasteUploadSync.test.mjs` 之 PS5～PS9(完成當下之同步)、PS10(前一次尚未選檔即再次呼叫)、`test/e2e-examples-upload.test.mjs`(官方範例 8 情境)、E17(銷毀後上傳).
 - **來源**:2026-10-06 上傳複審 Q1–Q4、Q8、R1–R4、R9–R11、R17、R18.
 
 ## 5. 範例與文件

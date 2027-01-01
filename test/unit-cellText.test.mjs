@@ -1,35 +1,8 @@
 //儲存格文字化 cvCellText、cvCellTextByParams 之單元測試(規則帳本 R06)
-//層級 unit-: cvCellText 為元件碼所匯入之 w-component-vue 共用函數(匯入由 unit-ownKeys 之 UK8 釘住), 直接載入; cvCellTextByParams 為 WAggridVue.vue 之模組層函數而未匯出, 由原始碼取出函數本體, 配以該檔自身匯入之函數執行(node, 不起瀏覽器); 畫面渲染由 e2e-display-objcell、e2e-kpCellFormat 驗
+//層級 unit-: cvCellText 為元件碼所匯入之 w-component-vue 共用函數(匯入由 unit-ownKeys 之 UK8 釘住), 直接載入; cvCellTextByParams 為 WAggridVue.vue 之模組層函數而未匯出, 經 test/tools/vueScript.mjs 執行該檔取得(node, 不起瀏覽器); 畫面渲染由 e2e-display-objcell、e2e-kpCellFormat 驗
 import assert from 'assert/strict'
-import fs from 'fs'
-import path from 'path'
-import { fileURLToPath } from 'url'
 import cvCellText from 'w-component-vue/src/js/cvCellText.mjs'
-
-let fp = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'components', 'WAggridVue.vue')
-let src = fs.readFileSync(fp, 'utf8').replace(/\r\n/g, '\n')
-
-
-//pickFun, 取出模組層函數宣告之原始碼(行首 function 至行首 })
-function pickFun(name) {
-    let m = src.match(new RegExp(`^function ${name}\\([\\s\\S]*?\\n\\}$`, 'm'))
-    assert.ok(m, `找不到函數 ${name}`)
-    return m[0]
-}
-
-
-//loadFuns, 執行取出之函數; 其用到之識別字由該檔之 import 列(只取 wsemi、lodash-es 與 w-component-vue 之單一函數檔)載入, 不另列清單以免與原始碼不同步
-async function loadFuns(names) {
-    let code = names.map(pickFun).join('\n')
-    let deps = {}
-    for (let m of src.matchAll(/^import (\w+) from '((?:wsemi\/src|lodash-es|w-component-vue\/src\/js)\/[\w.]+)'$/gm)) {
-        if (new RegExp(`\\b${m[1]}\\(`).test(code)) {
-            deps[m[1]] = (await import(m[2])).default
-        }
-    }
-    let ks = Object.keys(deps)
-    return new Function(...ks, `${code}\nreturn { ${names.join(', ')} }`)(...ks.map((k) => deps[k])) // eslint-disable-line no-new-func
-}
+import { loadVueScript } from './tools/vueScript.mjs'
 
 
 describe('unit-cellText:儲存格文字化(R06)', function() {
@@ -37,7 +10,8 @@ describe('unit-cellText:儲存格文字化(R06)', function() {
     let cvCellTextByParams = null
 
     before(async function() {
-        let r = await loadFuns(['cvCellTextByParams'])
+        this.timeout(60000)
+        let r = await loadVueScript(['cvCellTextByParams'])
         cvCellTextByParams = r.cvCellTextByParams
     })
 

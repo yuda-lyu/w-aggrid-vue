@@ -9,7 +9,7 @@
 <body style="margin:0; padding:10px;">
     <!--
         診斷輸出(console)不印資料值之宿主頁(R28): 以宿主按鈕呼叫元件方法, 各案例以 CANARY 字樣之值觸發各 console 站點, 測試端於 console 之全部引數中找該字樣.
-        查詢字串: ld=1 → opt.logDetail 為 true; fl=collect|noop|throw|reject → opt.funLog 為收集器、空函數、同步拋錯、回傳 rejected Promise
+        查詢字串: ld=1 → opt.logDetail 為 true; dbg=0 → 方法選項各案例不給 debug; fl=collect|noop|throw|reject → opt.funLog 為收集器、空函數、同步拋錯、回傳 rejected Promise
         window.__funLogs 為收集器之紀錄(label、safe、引數個數、細節之文字)
     -->
     <div id="app">
@@ -82,24 +82,26 @@
 
         //各案例: 回傳值或 Promise; 方法之回傳不序列化, 只記錄是否同步拋錯與 reject
         let t1 = function() { return window.__vm.$refs.t1 }
+        //dbg, 併入 debug: true(查詢字串 dbg=0 時不併)
+        let dbg = function(o) { return q.get('dbg') === '0' ? o : Object.assign({ debug: true }, o) }
         window.__cases = {
             //R01 logUseDefault 之各站: 值皆為使用者給之值(字串、數字), 預設輸出不得含之
             dl_opt: function() { return t1().downloadData('CANARY-DL-OPT') },
-            dl_hook: function() { return t1().downloadData({ funGetKeysHook: 'CANARY-DL-HOOK' }) },
-            dl_useHead: function() { return t1().downloadData({ useHead: 'CANARY-DL-USEHEAD' }) },
-            dl_useFormat: function() { return t1().downloadData({ useFormat: 'CANARY-DL-USEFORMAT' }) },
-            dl_colFmt: function() { return t1().downloadData({ kpColumnFormat: 'CANARY-DL-COLFMT' }) },
+            dl_hook: function() { return t1().downloadData(dbg({ funGetKeysHook: 'CANARY-DL-HOOK' })) },
+            dl_useHead: function() { return t1().downloadData(dbg({ useHead: 'CANARY-DL-USEHEAD' })) },
+            dl_useFormat: function() { return t1().downloadData(dbg({ useFormat: 'CANARY-DL-USEFORMAT' })) },
+            dl_colFmt: function() { return t1().downloadData(dbg({ kpColumnFormat: 'CANARY-DL-COLFMT' })) },
             dl_colFmtVal: function() { return t1().downloadData({ kpColumnFormat: { a: ['CANARY-DL-COLFMT-VAL'] } }) },
-            dl_fileName: function() { return t1().downloadData({ fileName: 987654321 }) },
+            dl_fileName: function() { return t1().downloadData(dbg({ fileName: 987654321 })) },
             dl_sheetName: function() { return t1().downloadData({ sheetName: 'CANARY/SHEET' }) },
             dd_opt: function() { return t1().downloadDisplayData('CANARY-DD-OPT') },
             //uploadData 於選檔前即提示, 其後開選檔視窗(測試不選檔, 視窗被取消或不處理, 故不 await; 取消之 reject 為預期, 吞掉免成為 pageerror)
             up_opt: function() { t1().uploadData('CANARY-UP-OPT').catch(function() {}); return null },
-            up_hook: function() { t1().uploadData({ beforeUpload: 'CANARY-UP-HOOK' }).catch(function() {}); return null },
-            up_mode: function() { t1().uploadData({ uploadMode: 'CANARY-UP-MODE' }).catch(function() {}); return null },
-            up_ind: function() { t1().uploadData({ parseSheetInd: 'CANARY-UP-IND' }).catch(function() {}); return null },
+            up_hook: function() { t1().uploadData(dbg({ beforeUpload: 'CANARY-UP-HOOK' })).catch(function() {}); return null },
+            up_mode: function() { t1().uploadData(dbg({ uploadMode: 'CANARY-UP-MODE' })).catch(function() {}); return null },
+            up_ind: function() { t1().uploadData(dbg({ parseSheetInd: 'CANARY-UP-IND' })).catch(function() {}); return null },
             sk_opt: function() { return t1().showKeys(['a', 'b'], 'CANARY-SK-OPT') },
-            sk_apply: function() { return t1().showKeys(['a', 'b'], { applyOrder: 'CANARY-SK-APPLY' }) },
+            sk_apply: function() { return t1().showKeys(['a', 'b'], dbg({ applyOrder: 'CANARY-SK-APPLY' })) },
             //元件 prop opt 之選項(logUseDefaultOpt): 需 opt 為物件才有 funLog, 故併入診斷選項
             mt_localeText: function() { return mountDyn(withDiag({ keys: ['a', 'b'], rows: rowsAB(), localeText: 'CANARY-MT-LT', showOverlayWhenFilteredEmpty: 'CANARY-MT-SO' })) },
             mt_localeEntry: function() { return mountDyn(withDiag({ keys: ['a', 'b'], rows: rowsAB(), localeText: { noRowsToShow: 987654321, noRowsToShowFiltered: ['CANARY-MT-ARR'], filterOoo: 'CANARY-MT-OK' } })) },

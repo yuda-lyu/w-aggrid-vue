@@ -84,3 +84,10 @@ npm 最新為 2.1.5(2026-10-06 查).版本欄為該提交時 package.json 之值
 | 晚於 2.1.108 | 提示不再使用全域名稱與行內事件屬性;內容隨儲存格回收 | 修正 | R34 |
 | 晚於 2.1.108 | BigInt 之儲存格文字為十進位文字(原為空白) | 修正、可見行為 | R06 |
 | 晚於 2.1.108 | 儲存格編輯後不再出現一幀空白列;銷毀元件時取消未執行之去抖動任務 | 修正 | R36 |
+| 晚於 2.1.109 | 方法之 11 個選項無效時,提示改由 wsemi `getOptReader` 輸出:只在該次呼叫之 `opt.debug` 為 `true` 時、以 `console.warn`、同鍵同因每頁一次,字樣為 `[w-aggrid-vue <方法名>] invalid opt.<鍵>: must be ..., using default ...`(原一律以 console.log 提示);採用之值不變.新增方法選項 `debug`、`funLog` | 破壞性(提示)、新增選項 | R01 |
+| 晚於 2.1.109 | 下載檔名未以 `.xlsx` 結尾(不分大小寫)者一律補上(原只在不含 `.` 時補) | 修正、可見行為 | R16 |
+| 晚於 2.1.109 | `funGetKeysHook` 元素無效之訊息改為 `... an array of non-empty strings or finite numbers`(有限數值原即接受) | 破壞性(訊息) | R15 |
+| 晚於 2.1.109 | 畫面之 `kpCellFormat`、`kpRowStyle`、`genRowsPinnTop` 拋錯(後者含回傳非陣列)時表格照常顯示,各以 console.error 提示一次(原:kpCellFormat 拋錯後之各列不顯示,kpRowStyle 拋錯則整表無儲存格,genRowsPinnTop 拋錯則置底列亦不產生,錯誤交給 Vue 或瀏覽器) | 修正、可見行為 | R37、R29 |
+| 晚於 2.1.109 | `filterall` 比對時讀取欄位值拋錯者該欄視為空文字並提示(原自有取值函數拋錯者整表不顯示,類別定義者沒有提示);適用範圍見 R33 規則 3 | 修正 | R33 |
+| 晚於 2.1.109 | 同一更新週期內先改 `keys` 或 `kpHeadHide` 再呼叫 `showKeys` 者,結果保留(原被其後之 changeOpt 還原) | 修正、可見行為 | R35 |
+| 晚於 2.1.109 | 列為字串者,`getNowData`、下載、過濾、列樣式所取之各欄為空(原可由索引與 `length` 取到字元與長度;畫面不變;陣列、數字、布林之列不變);取列值改用共用函數 | 可見行為 | R32 |

@@ -8,7 +8,8 @@
 
 - `npm test`(package.json 既有之 `mocha --parallel "test/*.test.mjs" --timeout 180000`,不改).單檔 `npx mocha test/<檔>.test.mjs --reporter spec --timeout 180000`,單格另加 `--grep "<代號>"`.
 - 測試對象為本地 `dist/w-aggrid-vue.umd.js`(宿主頁以 file:// 載入 `../../dist/` 與 `../../node_modules/vue/dist/vue.min.js`;範例頁之 CDN 改路由至本機):**改 src 後須先 `node toolg/gDistRollupComps.mjs`**.
-- **自 src 打包之測試檔**:e2e-pasteText、e2e-download-extended、api-consoleNoValues、e2e-ownKeys、e2e-filterall、e2e-tooltip、e2e-optKeep、e2e-pasteUploadSync 於 `before` 以 `test/tools/srcDist.mjs` 之 `buildSrcDist`(同發布之打包設定)自 `src/components` 打包至各自之 `test/_tmp/<測試檔名>/`,測完即刪,不受專案 `dist/` 是否已重建影響.環境變數 `E2E_DIST_DIR` 給一個含 `w-aggrid-vue.umd.js` 之資料夾時,全部經 `openPage` 開啟之頁改用該檔(上列各檔亦不再打包),供修前版、變異版與未重建 dist 時之驗證:`E2E_DIST_DIR=<資料夾> npx mocha test/<檔>.test.mjs --timeout 180000`.
+- **自 src 打包之測試檔**:e2e-pasteText、e2e-download-extended、api-consoleNoValues、e2e-ownKeys、e2e-filterall、e2e-tooltip、e2e-optKeep、e2e-pasteUploadSync、e2e-funThrew 於 `before` 以 `test/tools/srcDist.mjs` 之 `buildSrcDist`(同發布之打包設定)自 `src/components` 打包至各自之 `test/_tmp/<測試檔名>/`,測完即刪,不受專案 `dist/` 是否已重建影響.環境變數 `E2E_DIST_DIR` 給一個含 `w-aggrid-vue.umd.js` 之資料夾時,全部經 `openPage` 開啟之頁改用該檔(上列各檔亦不再打包),供修前版、變異版與未重建 dist 時之驗證:`E2E_DIST_DIR=<資料夾> npx mocha test/<檔>.test.mjs --timeout 180000`.
+- **以 node 執行元件原始碼之測試**:`test/tools/vueScript.mjs` 之 `loadVueScript(名稱陣列, 替身)` 執行 `.vue` 之 `<script>`,回傳元件定義與所指名之模組層函數,不起瀏覽器、不需 dist(unit-cellText、unit-vueFuns、unit-ownKeys 用);ag-grid 與提示元件以空物件或空函數代之,故與 ag-grid 互動者仍須有 e2e.
 - 新增之格須先在修正前之 dist 跑一次:「修」之格紅、「保留」之格綠,才證明測得到缺陷(2026-10-07 之 74 格紅、153 格綠即如此驗過;其後補之 PB1 以 HEAD 之 dist 驗紅).
 - **改動範圍 → e2e 檔**(主控共通守則 12:非最末輪只跑受影響者;改到共用基礎〔`test/tools`、樣式區、建置設定〕即擴大):
 
@@ -18,6 +19,7 @@
 | 下載、上傳方法 | e2e-download-*、e2e-upload-matrix、e2e-lifecycle、e2e-showKeys、unit-hucre-limits、e2e-examples-download、e2e-examples-upload |
 | 欄位 key 之查找(`getOwn`、`getRowValue`、`setRowValue`、任何以變數 key 取值之站點) | unit-ownKeys、e2e-ownKeys、unit-getLangText,另依站點所在功能跑其既有檔 |
 | 提示(cell-tooltip、head-tooltip) | e2e-tooltip、e2e-display-slots |
+| 方法選項之讀取(`genOptReader`)、檔名、showKeys 所依之設定、使用端函數拋錯之處置 | unit-vueFuns、unit-diagSites、api-consoleNoValues、e2e-funThrew、e2e-pinnedRows、e2e-download-extended、e2e-upload-matrix、e2e-showKeys |
 | `changeOpt`、`keys2columns`、`showKeys`、`refresh` | e2e-optKeep、e2e-showKeys、e2e-ownKeys、e2e-kpCellFormat、e2e-lifecycle |
 | filterall | e2e-filterall、unit-ownKeys、e2e-rowDragFilter、e2e-overlay、e2e-pasteEditable |
 | 過濾、覆蓋層、localeText | e2e-filters、e2e-overlay、api-localeText、unit-getLangText、e2e-examples-overlay |
@@ -39,15 +41,15 @@
 |---|---|---|---|---|
 | unit-hucre-limits | unit | 43 | wsemi 之寫檔與讀檔路徑(node);拒絕原因經本地 funLog 取得(R16 升版時、R28 規則 5):逐拒絕條件斷言原因片段,另 1 格斷言四類分頁名條件之原因互異 | R15、R16;第 6 節 #10、#12 |
 | e2e-download-matrix | e2e | 27 | download-matrix.html | R02、R12–R15 |
-| e2e-download-extended | e2e | 104 | download-extended.html.**自 src 打包後之檔為受測對象**(見 7.1) | R01、R02、R04、R12–R16、R31 |
-| e2e-upload-matrix | e2e | 62 | upload-matrix.html | R01、R02、R04、R17 |
+| e2e-download-extended | e2e | 108 | download-extended.html.**自 src 打包後之檔為受測對象**(見 7.1) | R01、R02、R04、R12–R16、R31 |
+| e2e-upload-matrix | e2e | 63 | upload-matrix.html | R01、R02、R04、R17 |
 | e2e-kpCellFormat | e2e | 11 | kpCellFormat.html | R06、R07 |
 | e2e-display-objcell | e2e | 1(16 格) | objcell.html | R06 |
 | e2e-display-text | e2e | 4 | displayText.html | R06 |
 | e2e-display-slots | e2e | 8 | slots.html | R06、R08、R10 |
 | e2e-focus | e2e | 4 | focus.html | R09 |
 | e2e-headerscroll | e2e | 31 | headerscroll.html | R21 |
-| e2e-showKeys | e2e | 27 | showKeys.html | R01、R02、R11 |
+| e2e-showKeys | e2e | 28 | showKeys.html | R01、R02、R11 |
 | e2e-filters | e2e | 26 | filters.html | R19、R20 |
 | e2e-lifecycle | e2e | 51 | lifecycle.html | R03、R04、R17、R19 |
 | e2e-pasteText | e2e | 14 | pasteText.html(真滑鼠單擊 + 真鍵盤 Ctrl+V,頁內無貼上按鈕);PT1–PT4 為列序與隱藏、不可編輯欄,PT19–PT27 為空白儲存格、空白列、含換行之儲存格、各列欄數不同、各型別欄位、編輯器開啟中、列數超過表格.**自 src 打包後之檔為受測對象**(見 7.1) | R13、R30 |
@@ -73,15 +75,17 @@
 | unit-cellText | unit | 5 | 共用之 `cvCellText`(匯入)與 `src/components/WAggridVue.vue` 之 `cvCellTextByParams`(取原始碼以 node 執行,不起瀏覽器,不需建置 dist) | R06 |
 | unit-ownKeys | unit | 8 | `src/js/getOwn.mjs`、`getRowValue.mjs`、`setRowValue.mjs`、`cvWidth.mjs` 與元件原始碼(node,不起瀏覽器):UK1～UK4 函數、UK5 過濾之有效性判準、UK6 排序、UK7 以變數 key 取值之站點守門、UK8 接線 | R32、R33、R36 |
 | e2e-ownKeys | e2e | 12 | mount.html(通用宿主頁,由 `test/tools/mountLib.mjs` 之 `openMount` 給 opt 與 slot).**自 src 打包後之檔為受測對象** | R32 |
-| e2e-filterall | e2e | 11 | mount.html,同上 | R33 |
+| e2e-filterall | e2e | 12 | mount.html,同上 | R33 |
+| e2e-funThrew | e2e | 6 | mount.html,同上;kpCellFormat、kpRowStyle、genRowsPinnTop 拋錯或回傳非陣列時之畫面與 console | R37 |
+| unit-vueFuns | unit | 27 | `src/components/WAggridVue.vue` 之模組層函數與方法、`src/js/genFindColumns.mjs`(node 執行,不起瀏覽器):各方法選項之採用值與提示、檔名、showKeys 所依之設定、找欄之 getColumns 次數、使用端函數拋錯 | R01、R07、R16、R29、R32、R33、R35、R37 |
 | e2e-tooltip | e2e | 9 | mount.html,同上;含內容安全政策禁止行內事件、同頁兩份套件、換列 200 次 | R34 |
-| e2e-optKeep | e2e | 9 | mount.html,同上;KP7 逐幀記錄編輯後之儲存格 | R35、R36 |
+| e2e-optKeep | e2e | 11 | mount.html,同上;KP7 逐幀記錄編輯後之儲存格;KP10、KP11 為同一更新週期內 showKeys 與設定變更之次序 | R35、R36 |
 | e2e-pasteUploadSync | e2e | 13 | mount.html,同上;PS5～PS7 各跑 opt 經與未經響應式處理 | R13、R17 |
-| unit-diagSites | unit | 9 | `src/components/*`、`toolg/gDistRollupComps.mjs`、`dist/`(node 讀檔,不起瀏覽器):DS0 去註解掃描器之正向對照、DS1 元件碼 console 站點為 0、DS2 單一出口(getDiag 一處)、DS3 站點全集 30(14+5+7+4,範圍含 `src/js`)與 vo 第一引數、DS4 label 固定詞彙(內插限 name、k、slotName)與 safe 形狀、DS5 範例不在 dist、DS6 JSDoc 載 logDetail 與 funLog、DS7 dist 含 R28 鍵名、DS8 相依固定詞彙函數之匯入全集與唯一呼叫點之形狀(本地 funLog、不給 logDetail、不轉交 opt.funLog;規則 5) | R28 |
-| api-consoleNoValues | api | 77 | consoleNoValues.html(**自 src 打包後之檔為受測對象**,見 7.1;宿主按鈕呼叫元件公開方法;查詢字串 `fl`、`ld`、`extra` 造 opt.funLog、opt.logDetail 與其他鍵;fitColumns、triggerFilterChange、finishFade、寫檔 reject 之 catch 以替換該實例 api 或 `URL.createObjectURL` 之方法造成,屬 setup 例外):D_ 28 站預設輸出恰為預期且不含 CANARY 值與堆疊、console 無 wsemi 自行輸出(含 `write_fileNul`:wsemi 於診斷出口前拒絕,errType 為 string)、D2_ 2 格(寫檔類之預設輸出不含原生錯誤之訊息原文,原文取自同案例 funLog 之細節)、F_ 27 站 funLog 接線(label、safe 同預設,附細節;console 無本套件與 wsemi 輸出)、L_ 6 站 logDetail、N_ 6 空函數關閉(含寫檔類二站)、T_ 6 funLog 拋錯或回傳 rejected Promise 之容錯(含 write_fail)、X1 執行中變更 opt 即時生效、X2 同一頁連續三次寫檔失敗(拒絕 → NUL → 拒絕)errType 依序 TypeError、string、TypeError(取回之原因不跨次殘留) | R28(規則 5);R01、R03 |
+| unit-diagSites | unit | 10 | `src/components/*`、`toolg/gDistRollupComps.mjs`、`dist/`(node 讀檔,不起瀏覽器):DS0 去註解掃描器之正向對照、DS1 元件碼 console 站點為 0、DS2 單一出口(getDiag 一處)、DS3 站點全集 26(5+5+8+4+3+1,範圍含 `src/js`)與 vo 第一引數、DS4 label 固定詞彙(內插限 name、k、slotName)與 safe 形狀、DS9 getOptReader 只在 genOptReader 內與 11 鍵全集、DS5 範例不在 dist、DS6 JSDoc 載 logDetail 與 funLog、DS7 dist 含 R28 鍵名、DS8 相依固定詞彙函數之匯入全集與唯一呼叫點之形狀(本地 funLog、不給 logDetail、不轉交 opt.funLog;規則 5) | R28 |
+| api-consoleNoValues | api | 79 | consoleNoValues.html(**自 src 打包後之檔為受測對象**,見 7.1;宿主按鈕呼叫元件公開方法;查詢字串 `fl`、`ld`、`extra` 造 opt.funLog、opt.logDetail 與其他鍵;fitColumns、triggerFilterChange、finishFade、寫檔 reject 之 catch 以替換該實例 api 或 `URL.createObjectURL` 之方法造成,屬 setup 例外):D_ 28 站預設輸出恰為預期且不含 CANARY 值與堆疊、console 無 wsemi 自行輸出(含 `write_fileNul`:wsemi 於診斷出口前拒絕,errType 為 string)、D2_ 2 格(寫檔類之預設輸出不含原生錯誤之訊息原文,原文取自同案例 funLog 之細節)、F_ 27 站 funLog 接線(label、safe 同預設,附細節;console 無本套件與 wsemi 輸出)、L_ 6 站 logDetail、N_ 6 空函數關閉(含寫檔類二站)、T_ 6 funLog 拋錯或回傳 rejected Promise 之容錯(含 write_fail)、X1 執行中變更 opt 即時生效、X2 同一頁連續三次寫檔失敗(拒絕 → NUL → 拒絕)errType 依序 TypeError、string、TypeError(取回之原因不跨次殘留) | R28(規則 5);R01、R03 |
 | e2e-consoleNoValues | e2e | 4 | consoleNoValues.html(表 tp;真滑鼠單擊起點格加真鍵盤 Ctrl+V 之貼上,其中一欄之 editable 函數拋含 CANARY 之錯誤):CNV-001 預設只印固定詞彙加 `{ colKey, errType }`、CNV-002 funLog、CNV-003 空函數、CNV-004 logDetail | R28;R22 |
 
-晚於 2.1.102 之版本另增 unit-cellText 5 格,晚於 2.1.103 之版本另增 unit-parsePasteText 53 格與 e2e-pasteText 10 格,晚於 2.1.105 之版本 e2e-download-extended 另增 CF_* 10 格(R31)與 K_infElem、K_infElemDisp、K_numElem 3 格(R15)、api-consoleNoValues 另增 dl_colFmt、dl_colFmtVal 之 D_、F_ 共 4 格(R28),晚於 2.1.107 之版本另增 e2e-display-text 4 格,晚於 2.1.108 之版本另增 unit-ownKeys 8、e2e-ownKeys 12、e2e-filterall 11、e2e-tooltip 9、e2e-optKeep 9、e2e-pasteUploadSync 12、unit-getLangText 1、api-pasteText 2 共 64 格,皆不含於下列合計.
+晚於 2.1.102 之版本另增 unit-cellText 5 格,晚於 2.1.103 之版本另增 unit-parsePasteText 53 格與 e2e-pasteText 10 格,晚於 2.1.105 之版本 e2e-download-extended 另增 CF_* 10 格(R31)與 K_infElem、K_infElemDisp、K_numElem 3 格(R15)、api-consoleNoValues 另增 dl_colFmt、dl_colFmtVal 之 D_、F_ 共 4 格(R28),晚於 2.1.107 之版本另增 e2e-display-text 4 格,晚於 2.1.109 之版本另增 unit-vueFuns 27、e2e-funThrew 6、e2e-download-extended 4、e2e-optKeep 2、e2e-showKeys 1、e2e-upload-matrix 1、e2e-filterall 1、unit-diagSites 1、api-consoleNoValues 2,晚於 2.1.108 之版本另增 unit-ownKeys 8、e2e-ownKeys 12、e2e-filterall 11、e2e-tooltip 9、e2e-optKeep 9、e2e-pasteUploadSync 12、unit-getLangText 1、api-pasteText 2 共 64 格,皆不含於下列合計.
 
 合計 690 格(2026-12-15 ag157b 新增 e2e-rowDragData 26、unit-rowDragMerge 11、e2e-pinnedRows PN22–PN24 共 3 格,共 40 格;全套 `npm test --lock` 實測 690 passing、0 failing、0 pending;前:650 格〔2026-12-15 ag157 新增 e2e-rowDragFilter 10、e2e-pinnedRows 21〕,再前:619 格(2026-11-26 oag492k 新增 api-consoleNoValues 10〔write_fileNul 之 D/F/L/N 4、N_write_fail 1、T_write_fail 2、D2_ 2、X2 1〕、unit-hucre-limits 1、unit-diagSites 1 共 12 格,既有格之斷言加強〔wsemiOut、堆疊、原因〕但格數不變,全套實測見 state.md;前:607 格(2026-11-24 tag1 新增 unit-diagSites 8、api-consoleNoValues 63、e2e-consoleNoValues 4 共 75 格,既有 532 格之 console 期望字串依 R28 改寫但格數不變,全套 `npm test --lock` 實測 607 passing、0 failing,見 state.md;前:532 格(2026-11-02 ag284 新增 e2e-invisibleScrollbar 15 格,全套 `npm test --lock` 實測 532 passing、0 failing,既有 517 格皆未改動且全綠,見 state.md;前:517 格(2026-11-02 ag268 新增 unit-appExamples EXT1、EXT2 共 2 格,全套實測見 state.md);再前:515 格(2026-11-01 agg31 新增 e2e-fadeState 17、e2e-examples-state 2、unit-appExamples AX6 1 格,全套實測見 state.md);再前:495 格(2026-10-28 agv-run03 全套實測 444 passing;2026-10-30 agv-run01 新增 unit-getLangText 3、api-localeText 7、e2e-overlay 31,合計 41 格,全套實測 485 passing;同日 agv-run02 新增 unit-appExamples 6、e2e-examples-overlay 4,合計 10 格,全套實測 495 passing,見 state.md))))).格之代號為 `it()` 標題開頭(以代號 Grep 即得輸入與應然);同一代號只出現在一個檔.
 

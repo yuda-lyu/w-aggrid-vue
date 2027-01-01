@@ -129,16 +129,16 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(/const DIAG_CFG = \{ safeKeys: \['valueShape', 'localeKey', 'colKey'\] \}/.test(F))
     })
 
-    it('DS3 R28 站點全集: 30 個輸出呼叫點皆為 logUseDefault 14、logUseDefaultOpt 5、logErr 7、logFixed 4, 且第一引數皆為元件實例 vo', function() {
+    it('DS3 R28 站點全集: 經 diagOf 之 26 個輸出呼叫點為 logUseDefault 5、logUseDefaultOpt 5、logErr 8、logFixed 4、logFunThrew 3、logFunReturn 1, 且第一引數皆為元件實例 vo', function() {
         let calls = (name) => count(F, new RegExp(`\\b${name}\\(`, 'g')) - count(F, new RegExp(`function ${name}\\(`, 'g'))
         //withVo: 以 vo 為第一引數之呼叫點(函式定義之參數列亦為 (vo, ..., 扣除之)
         let withVo = (name) => count(F, new RegExp(`\\b${name}\\(vo, `, 'g')) - count(F, new RegExp(`function ${name}\\(vo, `, 'g'))
-        let expect = { logUseDefault: 14, logUseDefaultOpt: 5, logErr: 7, logFixed: 4 }
+        let expect = { logUseDefault: 5, logUseDefaultOpt: 5, logErr: 8, logFixed: 4, logFunThrew: 3, logFunReturn: 1 }
         for (let [name, n] of Object.entries(expect)) {
             assert.strictEqual(calls(name), n, `${name} 之呼叫點數`)
             assert.strictEqual(withVo(name), n, `${name} 之呼叫皆以 vo 為第一引數(opt 於輸出時才讀)`)
         }
-        //四個出口函數之本體皆只經 diagOf(vo)
+        //各出口函數之本體皆只經 diagOf(vo)
         for (let name of Object.keys(expect)) {
             let m = F.match(new RegExp(`function ${name}\\(([\\s\\S]*?)\\n\\}`))
             assert.ok(m && /\bdiagOf\(vo\)/.test(m[0]), `${name} 須經 diagOf(vo)`)
@@ -152,9 +152,14 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(/valueShape: diag\.shape\(v\)/.test(uo) && /\(\) => v\)/.test(uo), uo)
         let e = F.match(/function logErr\(vo, label, err, extra\) \{([\s\S]*?)\n\}/)[1]
         assert.ok(/diag\.brief\(err\)/.test(e) && /\(\) => err\)/.test(e), e)
-        //logErr 與 logFixed 之 label(第 2 引數, 字串字面值)只可內插固定之代碼: name(方法名)、k(已移除之鍵名常數表之鍵)、slotName(同表之值); 不得內插錯誤、值或訊息
-        let labels = [...F.matchAll(/\b(logErr|logFixed)\(vo, (`[^`]*`|'[^']*')/g)].map((m) => m[2])
-        assert.strictEqual(labels.length, 11, `logErr 7 加 logFixed 4 之 label 數: ${labels.length}`)
+        //logFunThrew、logFunReturn: safe 同 logErr、logUseDefault, 另以 error 層級輸出且同一則只輸出一次
+        let ft = F.match(/function logFunThrew\(vo, label, err, extra\) \{([\s\S]*?)\n\}/)[1]
+        assert.ok(/isFirstFunIssue\(vo, label\)/.test(ft) && /diag\.brief\(err\)/.test(ft) && /\(\) => err, 'error'\)/.test(ft), ft)
+        let fr = F.match(/function logFunReturn\(vo, label, v\) \{([\s\S]*?)\n\}/)[1]
+        assert.ok(/isFirstFunIssue\(vo, label\)/.test(fr) && /valueShape: diag\.shape\(v\)/.test(fr) && /\(\) => v, 'error'\)/.test(fr), fr)
+        //logErr、logFixed、logFunThrew、logFunReturn 之 label(第 2 引數, 字串字面值)只可內插固定之代碼: name(方法名)、k(已移除之鍵名常數表之鍵)、slotName(同表之值); 不得內插錯誤、值或訊息
+        let labels = [...F.matchAll(/\b(logErr|logFixed|logFunThrew|logFunReturn)\(vo, (`[^`]*`|'[^']*')/g)].map((m) => m[2])
+        assert.strictEqual(labels.length, 16, `logErr 8、logFixed 4、logFunThrew 3、logFunReturn 1 之 label 數: ${labels.length}`)
         for (let lb of labels) {
             for (let m of lb.matchAll(/\$\{([^}]*)\}/g)) {
                 assert.ok(['name', 'k', 'slotName'].includes(m[1].trim()), `label 內插了非固定代碼 \${${m[1]}}: ${lb}`)
@@ -175,7 +180,7 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
 
     it('DS7 dist 已依現行 src 建置(防止未重建而以舊 dist 測試): 含 R28 之 safe 鍵名與規則 5 之本地 funLog(取回原因者優先)', function() {
         let d = read('dist/w-aggrid-vue.umd.js')
-        for (let k of ['valueShape', 'localeKey', 'colKey', 'localeText[<key>]']) {
+        for (let k of ['valueShape', 'localeKey', 'colKey', 'localeText[<key>]', 'opt.genRowsPinnTop must return an array', 'non-empty strings or finite numbers']) {
             assert.ok(d.includes(k), `dist 缺 ${k}, 須 node toolg/gDistRollupComps.mjs`)
         }
         //規則 5: 區域變數名於壓縮後不保留(w-package-tools 1.1.41 起 dist 不再內嵌元件原始碼), 改以結構比對「有取回原因者以之為 err, 否則用 r.error」之三元式
@@ -200,14 +205,34 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(m && /hasCause = true/.test(m[1]) && /cause = detail/.test(m[1]), '本地 funLog 須取回 detail 並設旗標')
         assert.ok(/hasCause \? cause : r\.error/.test(F), 'logErr 之 err 須依旗標取回之原生錯誤, 否則 wsemi 之固定詞彙')
         //不給 logDetail(給了 wsemi 自行寫 console, 輸出變兩則); 不轉交使用端之 funLog(其只收 logErr 那一則)
-        //以「鍵 : 或 = 」之形狀計(屬性或指定), 不計字串內之字樣(如日後之提示詞彙)
+        //以「鍵 : 或 = 」之形狀計(屬性或指定), 不計字串內之字樣(如日後之提示詞彙); genOptReader 為方法選項之讀取器, 其 funLog 交給 getOptReader(DS9), 除外
+        let rd = F.match(/function genOptReader\(vo, name, opt, kpValue\) \{[\s\S]*?\n\}/)[0]
+        let G = F.replace(rd, '')
+        assert.ok(G.length < F.length)
         assert.strictEqual(count(F, /\blogDetail\s*[:=]/g), 0, '元件碼不得給 logDetail(使用端選項由 getDiag 讀取, 不經本檔)')
-        assert.strictEqual(count(F, /\bfunLog\s*[:=]/g), 1, 'funLog 之鍵只出現於上列呼叫之本地 funLog')
-        assert.strictEqual(count(F, /\.\s*funLog\b|opt\.funLog|\[\s*['"]funLog['"]\s*\]/g), 0, '不得轉交使用端 opt.funLog')
+        assert.strictEqual(count(G, /\bfunLog\s*[:=]/g), 1, 'funLog 之鍵只出現於上列呼叫之本地 funLog')
+        assert.strictEqual(count(G, /\.\s*funLog\b|opt\.funLog|\[\s*['"]funLog['"]\s*\]/g), 0, '不得轉交使用端 opt.funLog')
         //取回之狀態為 downloadCore 之區域變數(每次下載各自一份, 不跨次殘留): 宣告在 downloadCore 內
         let dc = F.slice(F.indexOf('function downloadCore('))
         assert.ok(dc.indexOf('let hasCause = false') > 0 && dc.indexOf('let cause = null') > 0 && dc.indexOf('let hasCause = false') < dc.indexOf('downloadExcelFileFromData('), '取回之旗標與值須宣告於 downloadCore 內、呼叫之前')
         assert.strictEqual(count(F, /\blet hasCause = false/g), 1)
+    })
+
+    it('DS9 R01 方法之選項: getOptReader 只匯入一次、只在 genOptReader 呼叫一次; 11 鍵皆經 rd 讀取, 交給讀取器之鍵與所讀之鍵一致', function() {
+        assert.strictEqual(count(F, /^import getOptReader from 'wsemi\/src\/getOptReader\.mjs'$/gm), 1)
+        assert.strictEqual(count(F, /\bgetOptReader\s*\(/g), 1)
+        let expect = {
+            '`name`': ['funGetKeysHook', 'funGetLtdtHook', 'funGetMatHook', 'useHead', 'useFormat', 'kpColumnFormat', 'fileName'],
+            'showKeys': ['applyOrder'],
+            'uploadData': ['beforeUpload', 'parseSheetInd', 'uploadMode'],
+        }
+        let given = Object.fromEntries([...F.matchAll(/= genOptReader\(vo, (name|'\w+'), opt, \{ ([^}]*) \}\)/g)].map((m) => [m[1] === 'name' ? '`name`' : m[1].slice(1, -1), m[2].replace(/get\(opt, '\w+'\)/g, '').split(', ').map((s) => s.split(':')[0]).sort()]))
+        for (let ks of Object.values(expect)) {
+            ks.sort()
+        }
+        assert.deepStrictEqual(given, expect)
+        let reads = [...F.matchAll(/\brd(?:\.enum)?\('(\w+)', /g)].map((m) => m[1])
+        assert.deepStrictEqual(reads.sort(), Object.values(expect).flat().sort())
     })
 
 })

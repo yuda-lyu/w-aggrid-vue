@@ -45,6 +45,9 @@ let upload = async (page, mode) => {
     await waitUntilExist(page, '上傳結束', () => window.__uploadErr !== 'pending', { timeout: 15000 })
 }
 
+//TOP_THREW, 置頂產生函數拋錯之說明(R37)
+const TOP_THREW = '[w-aggrid-vue] opt.genRowsPinnTop function threw, no pinned top row is shown'
+
 //每案: [代號, 說明, act, 預期置頂, 預期置底, 預期呼叫次數[置頂, 置底], 預期事件時序(產生函數之呼叫與 rowsChange)]
 //預期置頂/置底為 null 代表該側無置頂/置底列(已清除); 事件時序中 rowsChange 先於置頂、置頂先於置底(同修前儲存格編輯之既有「rowsChange 後重算」)
 let A0 = 'A|r0:10,r1:20,r2:30,r3:40'
@@ -193,16 +196,17 @@ describe('e2e-pinnedRows:置頂/置底列隨表內全部數據重算', function(
         assertNoErrors(ctx)
     })
 
-    //PN20: 產生函數拋錯之處置同修前(不吞): 拋錯由 Vue 之事件處理記為 console error, 表格仍可用, 其後之改變仍正常重算
-    it('PN20_generatorThrows 置頂產生函數遇 boom 列拋錯:錯誤原樣記為 console error(不被吞掉)、主表仍顯示新數據;其後換回正常數據置頂/置底重算正確', async function() {
+    //PN20: 置頂產生函數拋錯者視為沒有置頂列(R29 規則 5、R37): 既有之置頂列清除, 置底列照常重算, 以 console error 說明而不含錯誤原文; 其後之改變仍正常重算
+    it('PN20_generatorThrows 置頂產生函數遇 boom 列拋錯:置頂列清除、主表與置底列顯示新數據、console error 說明選項名;其後換回正常數據置頂/置底重算正確', async function() {
         let { page } = ctx
         await vm(page, 'reset')
         await vm(page, 'swapBoom')
         await waitGridIdle(page, { scope: '#g1' })
         await page.waitForTimeout(700)
-        assert.deepStrictEqual((await pinned(page)).body, ['boom', 'ok'], '主表顯示新數據')
-        assert.ok(ctx.logs.some((l) => l.type === 'error' && /gen top boom/.test(l.text)), `應有拋錯之 console error: ${JSON.stringify(ctx.logs)}`)
-        assert.strictEqual((await counts(page)).cnt.top, 1, '置頂產生函數只呼叫一次(拋錯後不重試)')
+        assert.deepStrictEqual(await pinned(page), { top: [], bottom: ['A|ok:2,boom:1'], body: ['boom', 'ok'] }, '置頂列清除, 主表與置底列依新數據')
+        assert.deepStrictEqual(ctx.logs.filter((l) => l.type === 'error').map((l) => l.text), [`${TOP_THREW} {errType: Error}`], 'console error 恰 1 次')
+        let cb = (await counts(page)).cnt
+        assert.deepStrictEqual([cb.top, cb.bottom], [1, 1], '各只呼叫一次(拋錯後不重試)')
 
         //其後換回正常數據
         ctx.logs.length = 0
@@ -280,8 +284,8 @@ describe('e2e-pinnedRows:置頂/置底列隨表內全部數據重算', function(
 })
 
 //PN22、PN23: 置頂/置底產生函數於初始化(gridReady 之 agReady)首次產生時拋錯: 就緒流程之其餘動作(記快照、顯示、淡入監聽、isReady)不得被中斷,
-//  錯誤仍原樣傳出(Vue 之事件處理記為 console error)恰 1 次(不吞、不重複); 其後換數據照常重算
-//宿主頁以網址參數 init 指定初始數據: boomTop 之第 0 列 a 為 boom(置頂產生函數拋錯, 置底於同次重算內未被呼叫)、boomBottom 之第 0 列 a 為 bad(置底產生函數拋錯, 置頂已先成功)
+//  置頂者視為沒有置頂列而以 console error 說明(R37), 置底者錯誤仍原樣傳出(Vue 之事件處理記為 console error), 皆恰 1 次; 其後換數據照常重算
+//宿主頁以網址參數 init 指定初始數據: boomTop 之第 0 列 a 為 boom(置頂產生函數拋錯, 置底照常產生)、boomBottom 之第 0 列 a 為 bad(置底產生函數拋錯, 置頂已先成功)
 describe('e2e-pinnedRows:產生函數於初始化時拋錯不得中斷就緒流程', function() {
     let ctx = null
 
@@ -293,10 +297,10 @@ describe('e2e-pinnedRows:產生函數於初始化時拋錯不得中斷就緒流�
     })
 
     let inits = [
-        ['PN22_initTopThrows', 'boomTop', /gen top boom/, [1, 0], 'top', [], [], '置頂產生函數於初始化時拋錯(置底於同次重算內未被呼叫)'],
+        ['PN22_initTopThrows', 'boomTop', null, [1, 1], 'top', [], ['A|r3:40,r2:30,r1:20,boom:1'], '置頂產生函數於初始化時拋錯(置底照常產生)'],
         ['PN23_initBottomThrows', 'boomBottom', /gen bottom boom/, [1, 1], 'bottom', ['A|bad:1,r1:20,r2:30,r3:40'], [], '置底產生函數於初始化時拋錯(置頂已先成功)'],
     ]
-    for (let [id, init, re, cnt, side, exTop, exBottom, title] of inits) {
+    for (let [id, init, re, cnt, side, exTop, exBottom, title] of inits) { //re 為交給 Vue 之錯誤訊息, null 代表由元件處置而不交給 Vue
         it(`${id} ${title}: 表格仍淡入顯示並可用(opacity 1、state 為 shown、isReady 為 true)、錯誤只記 1 次、其後換數據照常重算`, async function() {
             ctx = await openPage(`${pageUrl('pinnedRows.html')}?init=${init}`, { minCells: 8 })
             let { page } = ctx
@@ -316,19 +320,25 @@ describe('e2e-pinnedRows:產生函數於初始化時拋錯不得中斷就緒流�
             let p0 = await pinned(page)
             assert.deepStrictEqual(p0.body, [init === 'boomTop' ? 'boom' : 'bad', 'r1', 'r2', 'r3'], '主表顯示初始數據')
             assert.deepStrictEqual(p0.top, exTop, '初始之置頂列(拋錯之一側無置頂列)')
-            assert.deepStrictEqual(p0.bottom, exBottom, '初始之置底列(拋錯或未呼叫之一側無置底列)')
+            assert.deepStrictEqual(p0.bottom, exBottom, '初始之置底列(拋錯之一側無置底列)')
 
-            //錯誤: 原樣傳出恰 1 次(不吞、不重複); 產生函數之呼叫次數同
+            //錯誤: console error 恰 1 次(不重複); 產生函數之呼叫次數同
             let errs = ctx.logs.filter((l) => l.type === 'error')
             assert.strictEqual(errs.length, 1, `console error 恰 1 次: ${JSON.stringify(errs)}`)
-            assert.ok(re.test(errs[0].text), `console error 為產生函數之拋錯: ${errs[0].text}`)
             assert.deepStrictEqual(ctx.pageErrors, [], '無 pageerror')
-            //原錯誤交給 Vue 全域錯誤處理恰 1 次(元件若捕捉後自行 console.error,console error 仍為 1 次但此處為 0 次)
             let ve = await page.evaluate(() => window.__vueErrs)
-            assert.strictEqual(ve.length, 1, `交給 Vue 錯誤處理之錯誤恰 1 次: ${JSON.stringify(ve)}`)
-            assert.ok(re.test(ve[0].message), `交給 Vue 之錯誤為產生函數之拋錯: ${ve[0].message}`)
-            assert.strictEqual(ve[0].info, 'v-on handler', '錯誤來自模板綁定之事件處理(@gridReady="agReady")')
-            assert.strictEqual(ve[0].hasVm, true, '交給 Vue 錯誤處理時附元件實例')
+            if (re) {
+                assert.ok(re.test(errs[0].text), `console error 為產生函數之拋錯: ${errs[0].text}`)
+                //原錯誤交給 Vue 全域錯誤處理恰 1 次(元件若捕捉後自行 console.error,console error 仍為 1 次但此處為 0 次)
+                assert.strictEqual(ve.length, 1, `交給 Vue 錯誤處理之錯誤恰 1 次: ${JSON.stringify(ve)}`)
+                assert.ok(re.test(ve[0].message), `交給 Vue 之錯誤為產生函數之拋錯: ${ve[0].message}`)
+                assert.strictEqual(ve[0].info, 'v-on handler', '錯誤來自模板綁定之事件處理(@gridReady="agReady")')
+                assert.strictEqual(ve[0].hasVm, true, '交給 Vue 錯誤處理時附元件實例')
+            }
+            else {
+                assert.strictEqual(errs[0].text, `${TOP_THREW} {errType: Error}`)
+                assert.deepStrictEqual(ve, [], '由元件處置, 不交給 Vue 錯誤處理')
+            }
             let c0 = await counts(page)
             assert.deepStrictEqual([c0.cnt.top, c0.cnt.bottom], cnt, `初始化時 ${side} 側拋錯: 置頂/置底之呼叫次數(拋錯後不重試)`)
 

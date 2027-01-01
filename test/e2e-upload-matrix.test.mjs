@@ -1,4 +1,4 @@
-//上傳 62 格(規則帳本 R01、R02、R04、R17), 含取消選檔
+//上傳 63 格(規則帳本 R01、R02、R04、R17), 含取消選檔
 //使用者路徑: ①開宿主頁(表格初始為 Toyota、Ford 兩列) ②點宿主頁之上傳鈕(真點擊, 瀏覽器須使用者啟動才開選檔視窗), 其處理函數以該案例之選項呼叫 uploadData
 //③選檔視窗開啟 ④選入該案例之 xlsx(或取消) ⑤看到表格被取代、附加或維持原樣, Promise 之結果與 console 提示 ⑥副作用: 表格數據(每案例新頁面, 無殘留)
 import { openPage, pageUrl, runUploadCase, assertUploadCase, writeXlsx, useTmpDir } from './tools/e2e-setup.mjs'
@@ -28,6 +28,10 @@ let ok = (rows, o = {}) => ({ ok: rows, ...o })
 let rej = (m, o = {}) => ({ rej: m, ...o })
 let CN = { 製造商: 'make', 型號: 'model', 價格: 'price' }
 
+//LOG_IND、LOG_MODE, parseSheetInd、uploadMode 無效之提示(R01)
+const LOG_IND = /^\[w-aggrid-vue uploadData\] invalid opt\.parseSheetInd: must be a non-negative integer, using default 0$/
+const LOG_MODE = /^\[w-aggrid-vue uploadData\] invalid opt\.uploadMode: must be one of 'replace', 'append', using default 'replace'$/
+
 //每格: [代號, 檔案(或 cancel), 說明(含對應規則), 應然, 鍵轉換]
 let cases = [
     ['C_replace_ok', 'ok', '取代模式正常上傳(R17)', ok(BMW, { calls: 1 })],
@@ -53,25 +57,26 @@ let cases = [
     ['U16_blankRow', 'blankRow', '檔內夾空字串列:個別空白列照常寫入(R17)', ok(['BMW|Sedan|66000', '||', 'Audi|A4|40000'], { calls: 0 })],
     ['U15_notXlsx', 'notXlsx', '非 xlsx 檔:reject can not read excel(R17)', rej({ msg: 'can not read excel' }, { calls: 0 })],
     ['U9_sheetIndOut', 'ok', 'parseSheetInd 超出分頁數:reject 並說明分頁數(R17)', rej({ msg: 'can not get data from sheet', err: /sheet\[5\] does not exist, the workbook has 1 sheet/ }, { calls: 0 })],
-    //R28: 無效選項之提示預設只印固定詞彙與值之形狀(valueShape), 不印使用者給之值
-    ['U9a_sheetIndNeg', 'ok', 'parseSheetInd 為 -1:用 0 並提示(R01、R28)', ok(BMW, { calls: 0, log: /invalid parseSheetInd, use default parseSheetInd 0 \{valueShape: \(number\)\}/, nolog: /-1/ })],
-    ['U9b_sheetIndFloat', 'ok', 'parseSheetInd 為 1.5:用 0 並提示(R01、R28)', ok(BMW, { calls: 0, log: /invalid parseSheetInd, use default parseSheetInd 0 \{valueShape: \(number\)\}/, nolog: /1\.5/ })],
-    ['U9c_sheetIndNull', 'ok', 'parseSheetInd 為 null:用 0 且不提示(R01)', ok(BMW, { calls: 0, nolog: /invalid parseSheetInd/ })],
+    //R01: 各鍵無效之提示須該次呼叫之 opt.debug 為 true 才有, 只有固定詞彙, 不印使用者給之值
+    ['U9a_sheetIndNeg', 'ok', 'parseSheetInd 為 -1:用 0,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: LOG_IND, nolog: /-1/ })],
+    ['U9b_sheetIndFloat', 'ok', 'parseSheetInd 為 1.5:用 0,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: LOG_IND, nolog: /1\.5/ })],
+    ['U9c_sheetIndNull', 'ok', 'parseSheetInd 為 null:用 0 且不提示(R01)', ok(BMW, { calls: 0, nolog: /invalid/ })],
     ['U9d_sheetIndStr1', 'ok', 'parseSheetInd 為整數字串 1:有效而讀第 2 分頁,檔案只有 1 分頁(R01、R17)', rej({ msg: 'can not get data from sheet' }, { calls: 0 })],
-    ['U10_modeTypo', 'ok', 'uploadMode 誤植 apend:以取代執行並提示(R01、R28:只印形狀)', ok(BMW, { calls: 0, log: /invalid uploadMode, use default uploadMode 'replace' \{valueShape: \(string\)\}/, nolog: /apend/ })],
-    ['U10a_modeNull', 'ok', 'uploadMode 為 null:取代且不提示(R01)', ok(BMW, { calls: 0, nolog: /invalid uploadMode/ })],
+    ['U10_modeTypo', 'ok', 'uploadMode 誤植 apend:以取代執行,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: LOG_MODE, nolog: /apend/ })],
+    ['U10b_noDebug', 'ok', '三個選項皆無效而未給 debug:皆用預設且不提示(R01)', ok(BMW, { calls: 0, nolog: /invalid/ })],
+    ['U10a_modeNull', 'ok', 'uploadMode 為 null:取代且不提示(R01)', ok(BMW, { calls: 0, nolog: /invalid/ })],
     ['U11_optNull', 'ok', 'opt 為 null:視為 {} 且不提示(R01)', ok(BMW, { calls: 0, nolog: /invalid opt/ })],
-    ['U12_hookNotFun', 'ok', 'beforeUpload 給字串:視為未給予並提示(R01、R28:只印形狀)', ok(BMW, { calls: 0, log: /invalid beforeUpload, use default beforeUpload null \{valueShape: \(string\)\}/ })],
+    ['U12_hookNotFun', 'ok', 'beforeUpload 給字串:視為未給予,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: /^\[w-aggrid-vue uploadData\] invalid opt\.beforeUpload: must be a function, using default null$/ })],
     ['W_wtable_hook_headOnly', 'headOnly', '仿 w-table-vue 包裝(呼叫端 hook 原樣回傳)上傳只有表頭之檔:reject 哨兵(R02、R17)', rej({ sentinel: true }, { calls: 1 })],
     ['W_wtable_default_cnHead', 'cnHead', '仿 w-table-vue 預設包裝上傳中文表頭:reject 哨兵(R17)', rej({ sentinel: true }, { calls: 1 })],
     ['W_wtable_default_ok', 'ok', '仿 w-table-vue 預設包裝正常上傳(R17)', ok(BMW, { calls: 1 })],
     ['R_optString', 'ok', 'opt 為字串 append:視為 {} 以取代執行並提示(R01、R28:只印形狀)', ok(BMW, { calls: 0, log: /invalid opt, use default opt \{\} \{valueShape: \(string\)\}/ })],
     ['R_optArray', 'ok', 'opt 為陣列:視為 {} 並提示(R01、R28:只印形狀與長度)', ok(BMW, { calls: 0, log: /invalid opt, use default opt \{\} \{valueShape: \(array, length=1\)\}/ })],
-    ['R_modeEmpty', 'ok', 'uploadMode 為空字串:取代並提示(R01、R28)', ok(BMW, { calls: 0, log: /invalid uploadMode, use default uploadMode 'replace' \{valueShape: \(string, empty\)\}/ })],
-    ['R_modeUpper', 'ok', 'uploadMode 為 Append(大小寫敏感):取代並提示(R01、R28:不印值)', ok(BMW, { calls: 0, log: /invalid uploadMode, use default uploadMode 'replace' \{valueShape: \(string\)\}/, nolog: /Append/ })],
-    ['R_sheetIndTrue', 'ok', 'parseSheetInd 為 true:用 0 並提示(R01、R28)', ok(BMW, { calls: 0, log: /invalid parseSheetInd, use default parseSheetInd 0 \{valueShape: \(boolean\)\}/ })],
-    ['R_sheetIndEmptyStr', 'ok', 'parseSheetInd 為空字串:用 0 並提示(R01、R28)', ok(BMW, { calls: 0, log: /invalid parseSheetInd, use default parseSheetInd 0 \{valueShape: \(string, empty\)\}/ })],
-    ['R_sheetIndInfinity', 'ok', 'parseSheetInd 為 Infinity:用 0 並提示(R01、R28)', ok(BMW, { calls: 0, log: /invalid parseSheetInd, use default parseSheetInd 0 \{valueShape: \(number\)\}/ })],
+    ['R_modeEmpty', 'ok', 'uploadMode 為空字串:取代,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: LOG_MODE })],
+    ['R_modeUpper', 'ok', 'uploadMode 為 Append(大小寫敏感):取代,debug 為 true 時提示而不印值(R01)', ok(BMW, { calls: 0, log: LOG_MODE, nolog: /Append/ })],
+    ['R_sheetIndTrue', 'ok', 'parseSheetInd 為 true:用 0,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: LOG_IND })],
+    ['R_sheetIndEmptyStr', 'ok', 'parseSheetInd 為空字串:用 0,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: LOG_IND })],
+    ['R_sheetIndInfinity', 'ok', 'parseSheetInd 為 Infinity:用 0,debug 為 true 時提示(R01)', ok(BMW, { calls: 0, log: LOG_IND })],
     ['R_thenable', 'ok', 'beforeUpload 回 thenable:以 await 取值(R17)', ok(BMW, { calls: 1 })],
     ['R_thenableReject', 'ok', 'beforeUpload 回 reject 哨兵之 thenable:保持參照(R02)', rej({ sentinel: true }, { calls: 1 })],
     ['R_noteMixed_noHook', 'noteMixed', '表格旁有備註欄:{} 列照寫為空白列(R17)', ok(['BMW|Sedan|66000', '||'], { calls: 0 })],
@@ -95,7 +100,7 @@ let cases = [
     ['W_wtable_hook_arrays', 'ok', '仿 w-table-vue 包裝而呼叫端 hook 回二維陣列:reject invalid beforeUpload return(R17)', rej({ msg: 'invalid beforeUpload return' }, { calls: 1 })],
 ]
 
-describe('e2e-upload-matrix:上傳 62 格', function() {
+describe('e2e-upload-matrix:上傳 63 格', function() {
     let ctx = null
 
     before(async function() {

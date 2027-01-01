@@ -15,7 +15,7 @@
 
 ### R07 kpCellFormat 之作用範圍與簽名
 
-- **規則**:`opt.kpCellFormat[key](value, key, row, params)` 作用於畫面顯示(colDef.valueFormatter)、下載(useFormat 為 true 時)與 filterall 之比對文字(R33,params 為 null);排序與表頭過濾依原值.row 一律為該列完整數據(畫面為 params.data,下載為完整來源列),下載時 params 為 null.回傳值原樣使用,套件不檢查、不轉換(含 Promise);回傳 null、undefined 代表不格式化.所有原值(含空值)原樣傳入,空值如何呈現由呼叫端決定.
+- **規則**:`opt.kpCellFormat[key](value, key, row, params)` 作用於畫面顯示(colDef.valueFormatter)、下載(useFormat 為 true 時)與 filterall 之比對文字(R33,params 為 null);排序與表頭過濾依原值.row 一律為該列完整數據(畫面為 params.data,下載為完整來源列),下載時 params 為 null.回傳值原樣使用,套件不檢查、不轉換(含 Promise);回傳 null、undefined 代表不格式化.所有原值(含空值)原樣傳入,空值如何呈現由呼叫端決定.函數拋錯時:畫面該格顯示原值並提示(R37),filterall 該格以原值比對(R33),下載則原樣拋出而不產檔(R02).
 - **單一擁有者**:畫面為 keys2columns 之 valueFormatter;下載為 downloadCore 之提取段;filterall 為 `genGetCellText`.
 - **盤點**:`git grep -n 'funCellFormat(' -- src/components/WAggridVue.vue`(3 筆:filterall、下載、畫面各 1)
 - **站點**:三筆皆已套.
@@ -50,7 +50,7 @@
 
 ### R11 showKeys 只傳最小欄位狀態
 
-- **規則**:`applyColumnState` 只給 `{ colId, hide }`(colId 取自 `findColumns` 所得之 Column,R32),不回灌 getColumnState 之 width、sort、pinned;其後 opt 變更時結果之保留見 R35;opt.applyOrder 預設 true(依 keys_new 重排),false 時只切換顯示並保留目前欄序(含使用者拖曳後之順序);固定欄(pinned)不論順序一律在左區.
+- **規則**:`applyColumnState` 只給 `{ colId, hide }`(colId 取自依 key 找得之 Column,R32),不回灌 getColumnState 之 width、sort、pinned;其後 opt 變更時結果之保留見 R35;opt.applyOrder 預設 true(依 keys_new 重排),false 時只切換顯示並保留目前欄序(含使用者拖曳後之順序);固定欄(pinned)不論順序一律在左區.
 - **盤點**:`git grep -nE 'applyColumnState\(|applyOrder' -- src/components/WAggridVue.vue`(9 筆,皆在 showKeys)
 - **站點**:showKeys,已套;applyOrder、opt 無效時之提示屬 R01,keys 之契約屬 R02.
 - **測試**:`test/e2e-showKeys.test.mjs`(SK1–SK19);範例 SKX1、SKX2、AL-*(`test/e2e-examples-display.test.mjs`).

@@ -85,7 +85,24 @@ export default {
 </script>
 ```
 
+`opt.rowChecked` 之呼叫時機:
+
+- 勾選或取消勾選時,以目前勾選之各列組成之陣列呼叫.
+- 已有勾選而換成新的 `opt.rows` 陣列,或改變 `filterall` 時,勾選即清空,並以空陣列呼叫.該次呼叫晚於變更之更新:於其後之計時器內執行,`$nextTick` 時勾選已清空而尚未呼叫.
+- 只改變 `opt.keys`、隱藏欄或固定欄而 `opt.rows` 為同一陣列者,勾選保留,不呼叫.
+
 ## Breaking changes
+
+版本晚於 2.1.109:
+
+- **方法之選項無效時,只在 `opt.debug` 為 `true` 時提示**:原本一律於 console 提示.適用 `downloadData`、`downloadDisplayData` 之 `useHead`、`useFormat`、`kpColumnFormat`、`fileName`、`funGetKeysHook`、`funGetLtdtHook`、`funGetMatHook`,`uploadData` 之 `uploadMode`、`beforeUpload`、`parseSheetInd`,`showKeys` 之 `applyOrder`.要看提示者於該次呼叫給 `debug: true`.無效時採用之預設值不變.
+- **上述提示之文字改變**:改為 `[w-aggrid-vue <方法名>] invalid opt.<鍵>: must be <種類>, using default <預設>`,以 `console.warn` 輸出,同一鍵同一原因於頁面載入期間只提示一次.給該次呼叫之 `opt.funLog` 或表格之 `opt.funLog` 者改由其接收,格式為 `(msg, { fn, reason, key })`.
+- **下載之檔名未以 `.xlsx` 結尾者一律補上**(不分大小寫):`'v1.2'` 為 `v1.2.xlsx`,`'x.xls'` 為 `x.xls.xlsx`.原本只在檔名不含 `.` 時補.
+- **`opt.funGetKeysHook` 回傳無效時之錯誤訊息**改為 `funGetKeysHook must return an array of non-empty strings or finite numbers`.以訊息比對者請同步更新.
+- **使用端函數拋錯時表格照常顯示**:`opt.kpCellFormat` 拋錯者該格顯示原值;`opt.kpRowStyle` 任一函數拋錯者該列不套樣式;`opt.genRowsPinnTop` 拋錯或回傳非陣列者視為沒有置頂列,置底列照常.各以 `console.error` 寫明選項名提示一次,更換 `opt` 後重新計次.原本拋錯之後之各列不顯示,錯誤由 Vue 之 `errorHandler` 或瀏覽器接收;要取得原錯誤者改給 `opt.funLog`(第 3 個引數)或 `opt.logDetail: true`.下載時 `opt.kpCellFormat` 拋錯者仍照原樣拋出.
+- **`filterall` 比對時讀取某欄之值即拋錯者**(列以取值函數提供該欄),該欄視為空文字,其餘欄照常比對,並於 console 提示一次.原本列之自有取值函數拋錯者整個表格不顯示,由類別定義之取值函數拋錯者沒有提示.本項只及於 `filterall` 之比對:顯示中之欄,第一列,以及未凍結之列之自有取值函數,於建立表格時即會被讀取,拋錯者表格仍無法正常顯示.
+- **`showKeys` 以呼叫當時之 `opt` 為準**:同一更新週期內先改變 `opt.keys` 或 `opt.kpHeadHide` 再呼叫 `showKeys` 者,其結果保留;原本會被還原為新設定之顯示.先呼叫 `showKeys` 再改變者仍以新設定為準.整個 `opt` 換成新物件者,須於 `$nextTick` 後呼叫 `showKeys`.
+- **`opt.rows` 之元素為字串者,`getNowData` 與下載之各欄為空白**:原本以索引與 `length` 取得字元與長度.元素為物件、陣列者不變.
 
 版本晚於 2.1.108:
 

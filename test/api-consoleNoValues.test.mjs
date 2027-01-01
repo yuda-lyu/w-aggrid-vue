@@ -15,24 +15,30 @@ let CANARIES = ['CANARY', '987654321']
 //wsemi 之 downloadExcelFileFromData 於寫檔器拒絕時, 未給 funLog 即預設自行 console.log 一則(固定詞彙加 { errType }); 本套件以本地 funLog 取回原生錯誤並只輸出本套件一則(R28 規則 5), 故任何情形下皆為 0 則
 let wsemiOut = (items) => items.filter((m) => typeof m.args[0] === 'string' && m.args[0].startsWith('[wsemi '))
 
-//CASES: 案例 → { desc, items: 預設(未給 funLog、logDetail)時本套件之 console 輸出, 各項為 [label, safe(可省)]; detail: 交 funLog 之細節文字須含之字串(省略者該站無細節); noOpt: opt 本身無效、無法攜帶 funLog }
+//W, 方法選項無效之提示(wsemi getOptReader, 須該次呼叫之 opt.debug 為 true): console 只有訊息 1 個引數; 交 funLog 者另有 { fn, reason, key }, 無細節
+let W = (name, key, must, def) => {
+    let msg = `[w-aggrid-vue ${name}] invalid opt.${key}: must be ${must}, using default ${def}`
+    return { debug: true, items: [[msg]], fl: [[msg, { fn: `w-aggrid-vue ${name}`, reason: 'invalid', key }]] }
+}
+
+//CASES: 案例 → { desc, items: 預設(未給 funLog、logDetail)時本套件之 console 輸出, 各項為 [label, safe(可省)]; detail: 交 funLog 之細節文字須含之字串(省略者該站無細節); noOpt: opt 本身無效、無法攜帶 funLog; debug: 該次呼叫須給 debug 才輸出; fl: 交 funLog 時之 [label, safe](省略者同 items) }
 let CASES = {
-    //R01 logUseDefault 之各站(downloadCore 8、showKeys 2、uploadData 4)
+    //R01 方法之 opt 本身與 sheetName、kpColumnFormat 各鍵之值經 logUseDefault, 其餘各鍵經 getOptReader(W)
     dl_opt: { desc: 'downloadData opt 為字串', items: [[`${P} downloadData: invalid opt, use default opt {}`, V('(string)')]], detail: ['CANARY-DL-OPT'] },
-    dl_hook: { desc: 'downloadData funGetKeysHook 為字串', items: [[`${P} downloadData: invalid funGetKeysHook, use default funGetKeysHook null`, V('(string)')]], detail: ['CANARY-DL-HOOK'] },
-    dl_useHead: { desc: 'downloadData useHead 為字串', items: [[`${P} downloadData: invalid useHead, use default useHead false`, V('(string)')]], detail: ['CANARY-DL-USEHEAD'] },
-    dl_useFormat: { desc: 'downloadData useFormat 為字串', items: [[`${P} downloadData: invalid useFormat, use default useFormat true`, V('(string)')]], detail: ['CANARY-DL-USEFORMAT'] },
-    dl_colFmt: { desc: 'downloadData kpColumnFormat 為字串', items: [[`${P} downloadData: invalid kpColumnFormat, use default kpColumnFormat {}`, V('(string)')]], detail: ['CANARY-DL-COLFMT'] },
+    dl_hook: { desc: 'downloadData funGetKeysHook 為字串', ...W('downloadData', 'funGetKeysHook', 'a function', 'null') },
+    dl_useHead: { desc: 'downloadData useHead 為字串', ...W('downloadData', 'useHead', 'a boolean', 'false') },
+    dl_useFormat: { desc: 'downloadData useFormat 為字串', ...W('downloadData', 'useFormat', 'a boolean', 'true') },
+    dl_colFmt: { desc: 'downloadData kpColumnFormat 為字串', ...W('downloadData', 'kpColumnFormat', 'an object', '{}') },
     dl_colFmtVal: { desc: 'downloadData kpColumnFormat 之值為陣列(欄位 key 亦不印)', items: [[`${P} downloadData: invalid kpColumnFormat[<key>], use default kpColumnFormat[<key>] null`, V('(array, length=1)')]], detail: ['CANARY-DL-COLFMT-VAL'] },
-    dl_fileName: { desc: 'downloadData fileName 為數字', items: [[`${P} downloadData: invalid fileName, use default fileName 'data.xlsx'`, V('(number)')]], detail: ['987654321'] },
+    dl_fileName: { desc: 'downloadData fileName 為數字', ...W('downloadData', 'fileName', 'a non-empty string', '\'data.xlsx\'') },
     dl_sheetName: { desc: 'downloadData sheetName 含 /', items: [[`${P} downloadData: invalid sheetName, use default sheetName 'data'`, V('(string)')]], detail: ['CANARY/SHEET'] },
     dd_opt: { desc: 'downloadDisplayData opt 為字串', items: [[`${P} downloadDisplayData: invalid opt, use default opt {}`, V('(string)')]], detail: ['CANARY-DD-OPT'] },
     up_opt: { desc: 'uploadData opt 為字串', items: [[`${P} uploadData: invalid opt, use default opt {}`, V('(string)')]], detail: ['CANARY-UP-OPT'] },
-    up_hook: { desc: 'uploadData beforeUpload 為字串', items: [[`${P} uploadData: invalid beforeUpload, use default beforeUpload null`, V('(string)')]], detail: ['CANARY-UP-HOOK'] },
-    up_mode: { desc: 'uploadData uploadMode 為字串', items: [[`${P} uploadData: invalid uploadMode, use default uploadMode 'replace'`, V('(string)')]], detail: ['CANARY-UP-MODE'] },
-    up_ind: { desc: 'uploadData parseSheetInd 為字串', items: [[`${P} uploadData: invalid parseSheetInd, use default parseSheetInd 0`, V('(string)')]], detail: ['CANARY-UP-IND'] },
+    up_hook: { desc: 'uploadData beforeUpload 為字串', ...W('uploadData', 'beforeUpload', 'a function', 'null') },
+    up_mode: { desc: 'uploadData uploadMode 為字串', ...W('uploadData', 'uploadMode', 'one of \'replace\', \'append\'', '\'replace\'') },
+    up_ind: { desc: 'uploadData parseSheetInd 為字串', ...W('uploadData', 'parseSheetInd', 'a non-negative integer', '0') },
     sk_opt: { desc: 'showKeys opt 為字串', items: [[`${P} showKeys: invalid opt, use default opt {}`, V('(string)')]], detail: ['CANARY-SK-OPT'] },
-    sk_apply: { desc: 'showKeys applyOrder 為字串', items: [[`${P} showKeys: invalid applyOrder, use default applyOrder true`, V('(string)')]], detail: ['CANARY-SK-APPLY'] },
+    sk_apply: { desc: 'showKeys applyOrder 為字串', ...W('showKeys', 'applyOrder', 'a boolean', 'true') },
     //元件 prop opt 之選項(logUseDefaultOpt 2 站)
     mt_localeText: {
         desc: 'prop opt.localeText 與 showOverlayWhenFilteredEmpty 為字串',
@@ -145,7 +151,7 @@ describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', functi
                 assert.deepStrictEqual(own(o.items).map((m) => m.args), [], '給 funLog 後 console 不應再有本套件輸出')
                 //R28 規則 5: wsemi 之診斷輸出亦不寫 console(本套件以本地 funLog 取回, 不轉交使用端之 funLog, 故 funLog 只收本套件之一則)
                 assert.deepStrictEqual(wsemiOut(o.items).map((m) => m.args), [], '相依之 wsemi 不得自行輸出')
-                assert.deepStrictEqual(o.funLogs.map((v) => (v.safe === null ? [v.label] : [v.label, v.safe])), c.items)
+                assert.deepStrictEqual(o.funLogs.map((v) => (v.safe === null ? [v.label] : [v.label, v.safe])), c.fl || c.items)
                 //有細節之站: 引數 3 個且細節含該站之值(使用端藉此還原); 固定詞彙之站無細節(2 個引數)
                 if (c.detail) {
                     assert.ok(o.funLogs.every((v) => v.n === 3), `應為 3 個引數: ${JSON.stringify(o.funLogs)}`)
@@ -162,7 +168,7 @@ describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', functi
 
     describe('opt.logDetail 為 true:console 改印遮罩後之細節(使用端自行開啟以還原除錯資訊)', function() {
         //逐站之細節函數由 funLog 組(F_)驗; 此處驗 console 路徑之代表(logUseDefault、錯誤類、貼上)
-        let reps = { dl_useHead: ['CANARY-DL-USEHEAD'], mt_localeEntry: ['987654321', 'CANARY-MT-ARR'], fit_throw: ['CANARY-FIT-ERR'], paste_throw: ['CANARY-EDIT a1'], write_fail: ['TypeError'], write_fileNul: ['invalid fileName'] }
+        let reps = { dl_sheetName: ['CANARY/SHEET'], mt_localeEntry: ['987654321', 'CANARY-MT-ARR'], fit_throw: ['CANARY-FIT-ERR'], paste_throw: ['CANARY-EDIT a1'], write_fail: ['TypeError'], write_fileNul: ['invalid fileName'] }
         for (let [name, ss] of Object.entries(reps)) {
             it(`L_${name} ${CASES[name].desc}:console 之引數為細節, 含 ${ss.join('、')}`, async function() {
                 let o = await run(name, '?ld=1')
@@ -181,6 +187,33 @@ describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', functi
                 assert.ok(mine.every((m) => !(m.args[1] && m.args[1].valueShape !== undefined)), 'logDetail 時不應仍印 safe')
             })
         }
+    })
+
+    describe('方法選項無效之提示: 須該次呼叫之 opt.debug 為 true, 同一鍵同一原因於頁面載入期間只提示一次(R01)', function() {
+        let NS = NAMES.filter((n) => CASES[n].debug)
+
+        it(`DB1 未給 debug: ${NS.length} 個站點皆不輸出, 方法照常執行`, async function() {
+            assert.strictEqual(NS.length, 9)
+            ctx = await openPage(pageUrl('consoleNoValues.html') + '?dbg=0', { fpDist })
+            let cap = captureConsole(ctx.page)
+            for (let name of NS) {
+                let r = await runHostCase(ctx, name, { expectDownloads: 0, noDownloadMs: 100, readFile: false })
+                assert.ok(!r.out.threw && !r.out.rejected, `${name}: ${JSON.stringify(r.out)}`)
+            }
+            assert.deepStrictEqual(own(await cap.items()).map((m) => m.args), [])
+            assert.deepStrictEqual(ctx.pageErrors, [], 'pageerror')
+        })
+
+        it('DB2 debug 為 true 而同一站點呼叫兩次: 只提示一次, 以 console.warn 輸出; opt.logDetail 不影響', async function() {
+            ctx = await openPage(pageUrl('consoleNoValues.html') + '?ld=1', { fpDist })
+            let cap = captureConsole(ctx.page)
+            for (let name of ['sk_apply', 'dl_useHead', 'sk_apply', 'dl_useHead']) {
+                await runHostCase(ctx, name, { expectDownloads: 0, noDownloadMs: 100, readFile: false })
+            }
+            let mine = own(await cap.items())
+            assert.deepStrictEqual(mine.map((m) => m.args), [CASES.sk_apply.items[0], CASES.dl_useHead.items[0]])
+            assert.deepStrictEqual(mine.map((m) => m.type), ['warning', 'warning'])
+        })
     })
 
     describe('opt 於輸出時才讀取(執行中變更即時生效)', function() {

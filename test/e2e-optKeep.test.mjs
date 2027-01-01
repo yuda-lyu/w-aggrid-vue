@@ -109,6 +109,62 @@ describe('e2e-optKeep:opt 變更與選項有效值(R35、R36)', function() {
         ctx = null
     })
 
+    //R35: 同一更新週期內 showKeys 與 keys、kpHeadHide 之變更並存者, 後做者為準
+    it('KP10 同一週期內先改 keys 或 kpHeadHide 再呼叫 showKeys 者, 其結果保留; 先呼叫 showKeys 再改者, 以新設定為準', async function() {
+        let cases = [
+            ['先改 keys 再 showKeys', () => {
+                window.__vm.gs[0].opt.keys = ['b', 'c', 'a']
+                window.__g('g1').showKeys(['a', 'b'])
+            }, ['a', 'b']],
+            ['先改 kpHeadHide 再 showKeys', () => {
+                window.__vm.$set(window.__vm.gs[0].opt, 'kpHeadHide', { a: true })
+                window.__g('g1').showKeys(['c', 'a'])
+            }, ['c', 'a']],
+            ['先 showKeys 再改 keys', () => {
+                window.__g('g1').showKeys(['a', 'b'])
+                window.__vm.gs[0].opt.keys = ['b', 'c', 'a']
+            }, ['b', 'c', 'a']],
+            ['先 showKeys 再改 kpHeadHide', () => {
+                window.__g('g1').showKeys(['c', 'a'])
+                window.__vm.$set(window.__vm.gs[0].opt, 'kpHeadHide', { a: true })
+            }, ['b', 'c']],
+        ]
+        for (let [name, act, exp] of cases) {
+            let page = await open(cfgAbc)
+            await waitHeads(page, 'g1', ['a', 'b', 'c'])
+            await page.evaluate(act)
+            await settle(page)
+            assert.deepEqual(await gridHeads(page, 'g1'), exp, name)
+            //其後之無關變更不改變結果
+            await page.evaluate(chgs['只換 opt.rows'])
+            await settle(page)
+            assert.deepEqual(await gridHeads(page, 'g1'), exp, `${name}, 其後只換 opt.rows`)
+            await ctx.close()
+        }
+        ctx = null
+    })
+
+    it('KP11 整個 opt 換成新物件者, 於 $nextTick 後呼叫 showKeys 之結果保留; applyOrder 為 false 時欄序依新 keys', async function() {
+        let cases = [
+            ['依給予之順序', {}, ['d', 'a']],
+            ['applyOrder 為 false', { applyOrder: false }, ['a', 'd']],
+        ]
+        for (let [name, o, exp] of cases) {
+            let page = await open(cfgAbc)
+            await waitHeads(page, 'g1', ['a', 'b', 'c'])
+            await page.evaluate(async (o) => {
+                let g = window.__vm.gs[0]
+                g.opt = { ...g.opt, keys: ['a', 'b', 'c', 'd'] }
+                await window.__vm.$nextTick()
+                window.__g('g1').showKeys(['d', 'a'], o)
+            }, o)
+            await settle(page)
+            assert.deepEqual(await gridHeads(page, 'g1'), exp, name)
+            await ctx.close()
+        }
+        ctx = null
+    })
+
     it('KP3 給予之 keys 陣列不被元件改動, 元件所持者為副本', async function() {
         let page = await open(cfgAbc)
         let r = await page.evaluate(() => {
