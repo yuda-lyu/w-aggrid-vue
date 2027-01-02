@@ -114,17 +114,24 @@ describe('unit-hucre-limits:寫檔器之拒絕條件', function() {
         })
     })
 
-    describe('列數(寫檔器不檢查,讀檔器拒讀超過 1048576 列者;downloadCore 因此事前檢查,見規則帳本 R15)', function() {
-        it('1048577 列(含表頭):寫檔器接受,讀檔器拒讀', async function() {
+    //寫檔為非同步, 錯誤無法回報 downloadData 之呼叫端, 故 downloadCore 仍事前檢查(規則帳本 R15)
+    describe('列數(含表頭至多 1048576)', function() {
+        //genMat, 首列為表頭, 其餘各列共用同一個空字串列
+        let genMat = (n) => {
             let r = ['']
             let mat = [['a']]
-            for (let i = 1; i < 1048577; i++) {
+            for (let i = 1; i < n; i++) {
                 mat.push(r)
             }
-            let w = await write(mat)
+            return mat
+        }
+        it('1048576 列:接受', async function() {
+            let w = await write(genMat(1048576))
             assert.ok(w.ok, w.error)
-            let d = await getDataFromExcelFileU8Arr(w.u8a, { fmt: 'array' })
-            assert.ok(d && d.error, '讀檔器應拒讀')
+        })
+        it('1048577 列:拒絕', async function() {
+            let w = await write(genMat(1048577))
+            assert.match(String(w.error), /^invalid .+: must have at most 1048576 rows per sheet including the header row$/)
         })
     })
 

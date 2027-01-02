@@ -90,14 +90,22 @@ describe('api-localeText:localeText 之查找順序與型別檢核', function() 
         assertNoErrors(ctx)
     })
 
-    it('AL6 無效選項於掛載時提示且恰一次: localeText 非物件 1 則、showOverlayWhenFilteredEmpty 非布林值 1 則; 有效設定不提示', async function() {
-        ctx = await openPage(`${pageUrl('overlay.html')}?g=o5,o7,o10`)
-        const w = ctx.logs.map((m) => m.text).filter((t) => t.startsWith('[w-aggrid-vue]'))
-        //R28: 預設只印固定詞彙與形狀, 不印使用者給之值('abc'、'no')
-        assert.deepStrictEqual(w.filter((t) => t.includes('opt.localeText')), ['[w-aggrid-vue] opt.localeText is invalid, use default {} {valueShape: (string)}'])
-        assert.deepStrictEqual(w.filter((t) => t.includes('opt.showOverlayWhenFilteredEmpty')), ['[w-aggrid-vue] opt.showOverlayWhenFilteredEmpty is invalid, use default true {valueShape: (string)}'])
-        assert.strictEqual(w.length, 2, JSON.stringify(w))
-        assertNoErrors(ctx)
+    it('AL6 無效選項只於 opt.debug 為 true 時提示, 於掛載時恰一次: localeText 非物件 1 則、showOverlayWhenFilteredEmpty 非布林值 1 則; 有效設定不提示', async function() {
+        for (const [q, exp] of [['', []], ['&dbg=1', [
+            '[w-aggrid-vue] invalid opt.localeText: must be an object of strings, using default {}',
+            '[w-aggrid-vue] invalid opt.showOverlayWhenFilteredEmpty: must be a boolean, using default true',
+        ]]]) {
+            ctx = await openPage(`${pageUrl('overlay.html')}?g=o5,o7,o10${q}`)
+            //R28: 只印固定詞彙, 不印使用者給之值('abc'、'no')
+            const w = ctx.logs.filter((m) => m.text.startsWith('[w-aggrid-vue'))
+            assert.deepStrictEqual(w.map((m) => m.text), exp, q)
+            assert.ok(w.every((m) => m.type === 'warning'), JSON.stringify(w))
+            //兩者皆改用預設: 文字為內建
+            assert.deepStrictEqual(await ltMany(ctx, 'AL6', 'o10', KEYS), GOLDEN['zh-tw'])
+            assertNoErrors(ctx)
+            await ctx.close()
+        }
+        ctx = null
     })
 
     it('AL7 執行中變更 opt.localeText 與 language:文字掛鉤的回傳隨之更新(覆寫字典非掛載時一次性快照)', async function() {

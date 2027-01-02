@@ -9,7 +9,7 @@ let ALL = ['a', 'b', 'c', 'd', 'e']
 let NOLOG = { nolog: /invalid (applyOrder|opt)/ }
 //R01: applyOrder 無效之提示(該次呼叫之 opt.debug 為 true 才有), 只有固定詞彙, 不印使用者給之值
 let LOG_APPLY = { log: /^\[w-aggrid-vue showKeys\] invalid opt\.applyOrder: must be a boolean, using default true$/ }
-let KEYS_THROW = { throw: /^\[w-aggrid-vue\] showKeys: keys must be an array of non-empty strings$/ }
+let KEYS_THROW = { throw: /^\[w-aggrid-vue\] showKeys: keys must be an array of non-empty strings or finite numbers$/ }
 
 //前置狀態(setup 例外)
 let pre = {
@@ -46,7 +46,8 @@ let cases = [
     ['SK15_keysEmpty', 'keys 為空陣列:全部欄位隱藏(使用者取消全部勾選)', 'g1', [], null, NOLOG],
     ['SK16_nullElem', 'keys 含 null:拋錯且欄位不變(資料契約)', 'g1', ALL, null, KEYS_THROW],
     ['SK17_objElem', 'keys 含物件:拋錯且欄位不變,不再拋 ag-grid 之原生 TypeError(資料契約)', 'g1', ALL, null, KEYS_THROW],
-    ['SK18_numElem', 'keys 含數字:拋錯且欄位不變(欄位 key 須為字串)(資料契約)', 'g1', ALL, null, KEYS_THROW],
+    ['SK18_numElem', 'keys 含無對應欄位之數值:其餘照常顯示(數值 key 以其文字比對)', 'g1', ['a'], null, NOLOG],
+    ['SK18_nanElem', 'keys 含 NaN:拋錯且欄位不變(資料契約)', 'g1', ALL, null, KEYS_THROW],
     ['SK19_emptyStrElem', 'keys 含空字串:拋錯且欄位不變(資料契約)', 'g1', ALL, null, KEYS_THROW],
     ['SK8', '最小欄位狀態(false):b 寬 177 與 c 升冪排序保留', 'g1', ALL, async (page) => {
         let s = await columnState(page, 'g1')

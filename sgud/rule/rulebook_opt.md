@@ -10,10 +10,12 @@
   3. 寫列之值一律用 `setRowValue(row, key, v)`(wsemi `setOwnKey`):寫為自有鍵,不改變列之原型.
   4. `changeOpt` 依 `opt.keys` 整理之對照表(`setobj`)與 `localeText` 為無原型物件,各 key 皆有值,此後可直接以 `[key]` 取值;不得改為 `{}`.
   5. 不得以 lodash `get`、wsemi `haskey`、`obj[key]` 用變數 key 查使用端給予之物件.
-  6. ag-grid 之欄以 `column.getColDef().field` 對應 key,不用 colId:key 重複或與內建成員同名時 colId 為 `<key>_1`.由 key 找一欄用 `findColumn`;於迴圈內逐 key 找欄者(showKeys、getFilters、pasteText),於迴圈外呼叫一次 `genFindColumnsByApi(api)` 取得查找函數,不逐次重掃全部欄.一個 key 可對應多欄(重複之 key);key 為字串時以各欄 key 之文字比對(`opt.keys` 給數值者亦可以其文字查得);查無對應者退回以 colId 比對.交給 ag-grid 之方法時給 Column 物件或其 colId.
+  6. ag-grid 之欄以 `column.getColDef().field` 對應 key,不用 colId:key 重複或與內建成員同名時 colId 為 `<key>_1`.由 key 找一欄用 `findColumn`;於迴圈內逐 key 找欄者(showKeys、getFilters、pasteText),於迴圈外呼叫一次 `genFindColumnsByApi(api)` 取得查找函數,不逐次重掃全部欄.一個 key 可對應多欄(重複之 key);兩端皆以文字比對,故 `opt.keys` 給數值者以數值或其文字皆可查得;查無對應者退回以 colId 比對.交給 ag-grid 之方法時給 Column 物件或其 colId.
   7. gridOptions 設 `suppressFieldDotNotation`,ag-grid 亦以字面鍵讀寫.內建成員名之欄另給 `valueGetter`、`valueSetter`(ag-grid 自身以 `data[field]` 取值).
   8. 元件所持之 `vo.keys` 為 `opt.keys` 之副本;就地改動 `opt.keys` 仍會更新表格(`vo.keysOpt` 供偵測).
-- **值為 null 或 undefined 之結果**(如 `kpHeadFilter: { a: null }`;兩者結果相同,皆不拋錯;2027-01-01 以真瀏覽器逐項與未給比較,預設為可編輯、`text` 過濾、`auto` 排序;末 3 列以 node 執行元件碼):
+  9. **值為 null、undefined 者等同未給**(晚於 2.1.110):`kpHead`、`kpHeadAlignH`、`kpCellAlignH`、`kpHeadSort`、`kpConvertKeysWhenUploadData`.前四者於 `changeOpt` 之 `setobj` 給第 4 引數 `emptyAsDef`,使整理後之值即為預設,畫面與下載同一來源;後者於 `uploadData` 以 `isGiven` 判斷.其餘對照表以 null 表示關閉或沿用各自之判準,不改.
+  10. **數值之 key**(晚於 2.1.110):`opt.keys` 可含有限數值.交給 ag-grid 之 `field` 為其文字(`cvKeyText`);原值存於 colDef 之 `cellRendererParams.key`,由 `getDefKey` 取回,故各回呼、事件、slot 與 `getDisplayDataKeys` 交出之 `key` 為 `opt.keys` 所給之原值(與 w-smptable-vue 一致).不存於 colDef 之 `context`:ag-grid 會印警告.各對照表、`showKeys`、`setHeadFilter`、`clearHeadFilter`、`pasteText` 之起點欄、上傳表頭以數值或其文字給予皆對得上;`kpHead` 未給者表頭為其文字.`getFilters` 交出之過濾模型不含 key.同時給 `1` 與 `'1'` 者為重複之欄:各顯示一欄,由 key 找一欄者取第一欄.NaN、Infinity 與其他型別不在此條(第 9 節).
+- **值為 null 或 undefined 之結果**(如 `kpHeadFilter: { a: null }`;兩者結果相同,皆不拋錯;2027-01-02 以真瀏覽器逐項比較{未給、null、undefined、有效值}四種,由 `e2e-kpEmpty` 釘住):
 
   | 對照表 | 該欄之結果 | 與未給 |
   |---|---|---|
@@ -22,21 +24,17 @@
   | `kpHeadDrag` | 不可拖曳調整欄序 | 不同 |
   | `kpHeadFocusHighlight` | 不顯示聚焦框 | 不同 |
   | `kpHeadSortMethod` | 不用 `defHeadSortMethod`,改用 ag-grid 內建比較 | 不同 |
-  | `kpHeadSort` | **仍可排序**:ag-grid 對 null 取其預設(可排序);要關閉須給 `false` | 相同 |
-  | `kpHead` | 表頭為 ag-grid 依 key 自行產生之文字(`a` 顯示 `A`) | 不同 |
-  | `kpHeadAlignH` | 產生無效之 `justify-content:undefined`,表頭靠左 | 不同 |
-  | `kpCellAlignH` | 不給 `text-align`,儲存格靠左 | 不同 |
+  | `kpHeadSort` | 依 `defHeadSort`;要關閉須給 `false` | 相同(規則 9) |
+  | `kpHead` | 表頭為該 key;下載之表頭(`useHead: true`)相同 | 相同(規則 9) |
+  | `kpHeadAlignH`、`kpCellAlignH` | 依 `defHeadAlignH`、`defCellAlignH` | 相同(規則 9) |
   | `kpHeadHide`、`kpHeadFixLeft`、`kpHeadFilterType`、`kpHeadCheckBox`、`kpHeadWidth`、`kpRowDrag`、`kpRowStyle`、`kpColStyle`、`kpColSpan`、`kpCellFormat` | 同未給 | 相同 |
-  | `localeText` | 提示無效並用內建文字(R24) | 只多提示 |
-  | 下載之 `kpHead`(`useHead: true`) | 該欄之表頭儲存格為空 | 不同 |
+  | `localeText` | 用內建文字(R24);`opt.debug` 為 `true` 時提示無效 | 只多提示 |
   | 下載之 `kpColumnFormat` | 不給格式 | 相同 |
-  | `kpConvertKeysWhenUploadData` | 該表頭轉為 `'null'`、`'undefined'`,該欄之值不進入表格 | 不同 |
-
-  `kpHead`、`kpHeadAlignH`、`kpCellAlignH`、`kpHeadSort`、`kpConvertKeysWhenUploadData` 之結果是否改為同未給,見 `rulebook.md` 第 9 節,待裁示.
-- **單一擁有者**:`src/js/getOwn.mjs`、`src/js/setRowValue.mjs`、`src/js/genFindColumns.mjs`,共用之 `w-component-vue/src/js/getRowValue.mjs`;F 模組層 `getColumnKey`、`genFindColumnsByApi`、`findColumn`.
+  | `kpConvertKeysWhenUploadData` | 該表頭不轉換 | 相同(規則 9) |
+- **單一擁有者**:`src/js/getOwn.mjs`、`src/js/setRowValue.mjs`、`src/js/genFindColumns.mjs`,共用之 `w-component-vue/src/js/getRowValue.mjs`;F 模組層 `cvKeyText`、`getDefKey`、`getColumnKey`、`genFindColumnsByApi`、`findColumn`.
 - **盤點**:`git grep -nE '\bget\(|haskey\(|\[(key|k|colKey|field)\]' -- src/components src/js`;判準由 `unit-ownKeys` 之 UK7 逐站釘住(lodash `get` 之路徑只有固定字串或索引;`haskey` 只有 2 處且鍵為固定名稱;`[key]` 只對無原型對照表,`[k]` 只對 `Object.keys` 所得者).
 - **站點**:表頭名稱、欄寬、對齊、排序、過濾、拖曳、核選、隱藏、列樣式、欄樣式、欄合併、可編輯、格式化、下載表頭與格式、上傳表頭轉換、語系字典、投影、貼上寫入、下載取值、上傳檢查:皆已套.
-- **測試**:`test/unit-ownKeys.test.mjs` 之 UK1～UK3、UK7;`test/unit-vueFuns.test.mjs` 之 VF15、VF16(查找欄位之對照與逐 key 不重掃)、VF24(貼上之起點欄與 key 重複之欄);`test/e2e-ownKeys.test.mjs` 之 OK1～OK12(5 個特殊鍵各走顯示、編輯、貼上、上傳、下載、過濾、showKeys;含「.」之鍵;重複之鍵);`test/unit-getLangText.test.mjs` 之 UG4.上傳檔之表頭為 `__proto__` 者由上游讀檔時遺失,不在測試內(〈回饋〉已記).
+- **測試**:`test/unit-ownKeys.test.mjs` 之 UK1～UK3、UK7;`test/unit-vueFuns.test.mjs` 之 VF15、VF16(查找欄位之對照與逐 key 不重掃)、VF24(貼上之起點欄與 key 重複之欄);`test/e2e-ownKeys.test.mjs` 之 OK1～OK12(5 個特殊鍵各走顯示、編輯、貼上、上傳、下載、過濾、showKeys;含「.」之鍵;重複之鍵);`test/unit-getLangText.test.mjs` 之 UG4;`test/e2e-kpEmpty.test.mjs` 之 KE1(19 個對照表 × 4 種狀態)～KE4(規則 9);`test/e2e-numKeys.test.mjs` 之 NK1～NK11(規則 10);`test/unit-rowsFrom.test.mjs` 之 RU10(上傳表頭之轉換).上傳檔之表頭為 `__proto__` 者由上游讀檔時遺失,不在測試內(〈回饋〉已記).
 - **來源**:2026-12-30 ag1876 外審.
 
 ### R33 filterall 逐欄比對顯示文字,是否過濾與實際過濾同一判準
@@ -77,7 +75,7 @@
 ### R36 選項之有效值:過濾器種類、欄寬、欄合併;排序之 'auto'
 
 - **規則**:
-  1. 過濾器種類只有 `num`、`text`、`time`(`HEAD_FILTER_TYPES`).`defHeadFilterType` 無效時為 `num`,`kpHeadFilterType` 各欄未給或無效時為 `defHeadFilterType`;有給而無效者提示(R01).`set` 須 ag-grid 企業版,社群版只出現無法輸入之過濾框,故不列為有效值.
+  1. 過濾器種類只有 `num`、`text`、`time`(`HEAD_FILTER_TYPES`).`defHeadFilterType` 無效時為 `num`,`kpHeadFilterType` 各欄未給或無效時為 `defHeadFilterType`;有給而無效者於 `opt.debug` 為 `true` 時提示(R01).`set` 須 ag-grid 企業版,社群版只出現無法輸入之過濾框,故不列為有效值.
   2. `defHeadMinWidth`、`defHeadMaxWidth`、`kpHeadWidth` 皆經 `cvWidth`:0 以上之有限數值或其數字字串,其餘視為未給.不用 wsemi `cdbl`(Infinity 會轉為最大有限值).
   3. `kpColSpan` 函數之回傳值為 1 以上之整數(含整數字串)才採用,其餘為 1.
   4. 排序之 `'auto'` 直接用 `w-component-vue/src/js/autoComparator.mjs`,不自寫;含千分位符號或組合字元之文字依文字排序(JSDoc 已載).
@@ -97,13 +95,13 @@
      |---|---|---|
      | `kpCellFormat`(畫面) | 該格顯示原值(同回傳 null) | 不檢查,原樣交給 ag-grid(R07) |
      | `kpRowStyle` | 該列不套任何樣式,含其他鍵之函數已給者 | 不檢查 |
-     | `genRowsPinnTop` | 視為沒有置頂列(既有之置頂列清除) | 非陣列者同左;回傳 Promise 者另接手其失敗 |
+     | `genRowsPinnTop`、`genRowsPinnBottom`(後者晚於 2.1.110) | 視為沒有該側之列(該側既有之列清除),另一側照常 | 非陣列者同左;回傳 Promise 者另接手其失敗 |
 
   2. 各以 `console.error` 提示一次,寫明選項名(`logFunThrew`、`logFunReturn`);同一則提示於同一份設定(自上次 `changeOpt` 起)只輸出一次,換 `opt` 後重新計次(`vo.funIssues`).此等函數逐格或逐列呼叫,不去重則大量列時洗版.
   3. 提示之內容依 R28:只含欄位 key 與錯誤類別或值之形狀;拋出之錯誤本身經 `opt.logDetail`、`opt.funLog` 交出.
-  4. **不適用**:下載時之 `kpCellFormat`、三個下載掛鉤、`beforeUpload` 拋錯者原樣傳出(R02:呼叫端可接收);filterall 比對時依 R33;`genRowsPinnBottom` 照原樣傳出(R29 規則 5,是否比照待裁示);事件回呼(rowClick、cellChange 等)與 `kpColStyle`、`kpColSpan`、排序函數不在本條.
-  5. 必須當場取得結果者用 `try/catch`,不用 `pm2resolve`;`genRowsPinnTop` 誤給 async 函數者,拒收前以 `pm2resolve` 接手其失敗,不成為未處理之 rejection.
-- **單一擁有者**:F 模組層 `isFirstFunIssue`、`logFunThrew`、`logFunReturn`;站點為 `keys2columns` 之 valueFormatter、`agGetRowStyle`、`setRowsPinnTop`.
+  4. **不適用**:下載時之 `kpCellFormat`、三個下載掛鉤、`beforeUpload` 拋錯者原樣傳出(R02:呼叫端可接收);filterall 比對時依 R33;事件回呼(rowClick、cellChange 等)與 `kpColStyle`、`kpColSpan`、排序函數不在本條.
+  5. 必須當場取得結果者用 `try/catch`,不用 `pm2resolve`;`genRowsPinnTop`、`genRowsPinnBottom` 誤給 async 函數者,拒收前以 `pm2resolve` 接手其失敗,不成為未處理之 rejection.
+- **單一擁有者**:F 模組層 `isFirstFunIssue`、`logFunThrew`、`logFunReturn`;站點為 `keys2columns` 之 valueFormatter、`agGetRowStyle`、`applyRowsPinn`(置頂與置底共用,R29).
 - **盤點**:`git grep -nE '\blogFun(Threw|Return)\(vo,' -- src/components/WAggridVue.vue`(6 筆:定義 2、呼叫 4).
-- **測試**:`test/e2e-funThrew.test.mjs` 之 FT1～FT6;`test/e2e-pinnedRows.test.mjs` 之 PN20、PN22;`test/unit-vueFuns.test.mjs`;`test/unit-diagSites.test.mjs` 之 DS3、DS4.
+- **測試**:`test/e2e-funThrew.test.mjs` 之 FT1～FT6;`test/e2e-pinnedRows.test.mjs` 之 PN20、PN22、PN23;`test/unit-vueFuns.test.mjs`;`test/unit-diagSites.test.mjs` 之 DS3、DS4.
 - **來源**:2027-01-01 ag2014(主控裁定).

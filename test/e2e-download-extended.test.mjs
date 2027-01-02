@@ -20,7 +20,7 @@ let WIDE = (n) => {
 }
 //colsAt: Excel 一個分頁至多 16384 欄, 以最終二維陣列之各列判定(寫檔器 hucre 於寫檔時才拒絕且無法回報, 故同步拋錯並指出列索引)
 let colsAt = (name, i) => new RegExp(`^\\[w-aggrid-vue\\] ${name}: too many columns, Excel allows at most 16384 columns, invalid row\\[${i}\\]$`)
-//rowsOver: Excel 一個分頁至多 1048576 列(含表頭列); hucre 寫檔不拒絕但產出之檔讀不回, 故同步拋錯
+//rowsOver: Excel 一個分頁至多 1048576 列(含表頭列); 寫檔器亦拒絕, 但寫檔為非同步而無法回報呼叫端, 故同步拋錯
 let rowsOver = (name) => new RegExp(`^\\[w-aggrid-vue\\] ${name}: too many rows, Excel allows at most 1048576 rows including the header row$`)
 //writeFail: 寫檔才失敗(mat 掛鉤之儲存格物件由寫檔器解讀而失敗)時, 以方法前綴記錄於 console
 let writeFail = (name) => new RegExp(`^\\[w-aggrid-vue\\] ${name}: can not write excel file`)

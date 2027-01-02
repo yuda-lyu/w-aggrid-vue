@@ -85,9 +85,9 @@
 - **規則**:
   1. `opt.localeText` 為物件,鍵同 ag-grid 之 locale 鍵(另有本套件新增之 `noRowsToShowFiltered`,見 R25),值為字串(**空字串有效**).`agGetLocaleText` 先以自有屬性判斷查覆寫字典(`Object.prototype.hasOwnProperty.call`,不取原型鏈),查無再走 `getLangText(opt.language, 鍵, ag-grid 給的預設)`;**未給時對所有鍵之回傳與修前逐字相同**(AL1:三語系 8 個鍵,期望值為修前 dist 實測之 golden).
   2. 覆寫字串原樣回傳,不代入 ag-grid 之 `${variable}` 佔位(與內建字典一致;內建字典亦不代入).
-  3. 型別檢核(R01 風格,prop 無方法名,前綴 `[w-aggrid-vue] opt.<鍵>`,R03):未給(null、undefined)不提示;`localeText` 非物件(含陣列、字串)→ `[w-aggrid-vue] opt.localeText is invalid[<值或型態>], use default {}` 並視為未給;值非字串之鍵 → `[w-aggrid-vue] opt.localeText[<鍵>] is invalid[<值或型態>], use default text`,該鍵略過(用內建),其餘鍵照用.每次 `changeOpt` 重新檢核(opt 換新時再提示).
+  3. 型別檢核(R01 第 3 類):未給(null、undefined)不提示;`localeText` 非物件(含陣列、字串)者視為未給;值非字串之鍵略過(用內建),其餘鍵照用.提示只在 `opt.debug` 為 `true` 時輸出(晚於 2.1.110),同一鍵同一原因於頁面載入期間只一次.每次 `changeOpt` 重新檢核.
   4. 執行中變更 `opt.localeText` 或 `opt.language`:文字掛鉤隨之更新(`vo.localeText` 為 `changeOpt` 每次重算,非掛載時快照);已顯示中之空表/過濾 0 筆覆蓋層文字於 `$nextTick` 後同步更新(`syncOverlay(true)`,OV20、OV22).
-- **單一擁有者**:F `agGetLocaleText`(1059);型別檢核在 `changeOpt`(2743 起),提示函數 `logUseDefaultOpt`(195).內建字典:`getLangText.mjs`.
+- **單一擁有者**:F `agGetLocaleText`(1059);型別檢核在 `changeOpt`,提示函數 `warnUseDefaultOpt`(R01).內建字典:`getLangText.mjs`.
 - **盤點**:`git grep -nE "getLocaleText|agGetLocaleText|localeText" -- src/components/WAggridVue.vue`(`getLocaleText: vo.agGetLocaleText` 1 處為唯一接入 ag-grid 之點;不得另設 `localeText` gridOption 與之並存,否則 ag-grid 不會走覆寫字典);`git grep -n "noRowsToShow" -- src/components`(getLangText.mjs 三語系各 1 個 noRowsToShow 與 1 個 noRowsToShowFiltered)
 - **測試**:unit-getLangText UG1–UG3;api-localeText AL1–AL4、AL6、AL7;e2e-overlay OV1–OV5(空表文字、未給不變、en/zh-cn、資料為空時搜尋不換文字、其他鍵〔loadingOoo〕覆寫)、OV12–OV13(Filtered 覆寫)、OV20、OV22、OV26–OV28、OV30(執行中變更 localeText/language 即時更新,含空字串為有效覆寫)、OV23–OV24(無效值)、OV25(仿 WTableEdit 組 opt).
 - **對 w-table-vue**:`WTableEdit.vue` 之 `useOpt = { ...vo.opt, language: vo.language, rows, keys, ... }`,其後對 `cloneDeep(vo.opt)` 之鍵逐一覆蓋(排除 keys、rows、kpHead、editable、rowChecked、filterChange),整份 `useOpt` 以 `:opt="useOpt"` 原樣給 WAggridVue(`WTableEdit.vue:967–1050、228–232`);故 `localeText` 與 `showOverlayWhenFilteredEmpty` 原樣到達,`language` 先取 WTableEdit 自己的 `language` prop,`opt.language` 有給時以後者為準(不在排除清單).仿照所測之 OV25 非在 w-table-vue 內執行.
@@ -102,7 +102,7 @@
   3. 顯示與隱藏(`syncOverlay`,由 ag-grid 的 `modelUpdated` 事件〔表頭過濾、filterall、數據更新、排序皆會觸發〕與 `changeOpt` 後的 `$nextTick` 觸發):狀態為 `header` 且選項為 true → `api.showNoRowsOverlay()`(已是 noRows 覆蓋層則不重複顯示);顯示列數回到 > 0(或選項改為 false)→ **只隱藏本元件顯示者**(`bOwnOverlay`)的 noRows 覆蓋層.
   4. **不蓋掉載入中**:呼叫端經 `getApi().showLoadingOverlay()` 顯示之載入中覆蓋層(`.ag-overlay-loading-wrapper`),狀態為 `header` 時不被換成過濾 0 筆文字(OV16);本元件顯示過濾 0 筆後呼叫端改顯示載入中,其後清空過濾時載入中**不被本元件隱藏**(OV17,只隱藏 noRows 種類).
   5. **不殘留**:顯示列回到 > 0 即隱藏(OV6–OV10);數據換成空陣列 → 文字換成 `noRowsToShow`、換成仍被過濾為 0 之另一批 → 換回過濾 0 筆文字、換成有符合者 → 隱藏(OV18、OV19);執行中把選項改為 false 即隱藏、改回 true 即再顯示(OV21).
-  6. `opt.showOverlayWhenFilteredEmpty`(Boolean,預設 true):false → 完全回到修前行為(表頭過濾 0 筆不提示;filterall 使數據為空時 ag-grid 顯示 `noRowsToShow`;OV14、OV15);非布林值 → `[w-aggrid-vue] opt.showOverlayWhenFilteredEmpty is invalid[<值>], use default true` 並用預設 true(R01).
+  6. `opt.showOverlayWhenFilteredEmpty`(Boolean,預設 true):false → 完全回到修前行為(表頭過濾 0 筆不提示;filterall 使數據為空時 ag-grid 顯示 `noRowsToShow`;OV14、OV15);非布林值 → 用預設 true,`opt.debug` 為 `true` 時提示 `[w-aggrid-vue] invalid opt.showOverlayWhenFilteredEmpty: must be a boolean, using default true`(R01).
   7. 呼叫端經 `getApi().hideOverlay()` 隱藏後,過濾狀態未改變前不會自動重現(下一次 `modelUpdated` 才重新判斷),見第 6 節 #24.
   8. **覆蓋層之辨識限定為本表自己者**(`getOverlayState`:取本表 `.ag-root-wrapper` 內「其最近之 `.ag-root-wrapper` 祖先即本表」之 `.ag-overlay`,不取文件順序第一個):儲存格或表頭 slot 內若放有巢狀表格,其 `.ag-overlay` 在文件順序上早於本表者(本表之覆蓋層為 `.ag-root` 最後一個子節點);取錯會把顯示中判成隱藏而不隱藏、或反之(外審 sonnet 讀碼指出,OV29 守護).
   9. **文字更新不以「DOM 文字為空」略過**(`syncOverlay` 之 `bRefresh` 兩處):`localeText` 之空字串為有效覆寫,若把空字串視為「文字尚未由 setTimeout 寫入」而略過,空字串換成非空字串時覆蓋層維持空白(外審指出,OV28 守護);代價僅為極少數情形(opt 變更與覆蓋層建立落在同一 macrotask)多重建一次.

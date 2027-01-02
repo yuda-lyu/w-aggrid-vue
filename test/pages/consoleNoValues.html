@@ -102,9 +102,10 @@
             up_ind: function() { t1().uploadData(dbg({ parseSheetInd: 'CANARY-UP-IND' })).catch(function() {}); return null },
             sk_opt: function() { return t1().showKeys(['a', 'b'], 'CANARY-SK-OPT') },
             sk_apply: function() { return t1().showKeys(['a', 'b'], dbg({ applyOrder: 'CANARY-SK-APPLY' })) },
-            //元件 prop opt 之選項(logUseDefaultOpt): 需 opt 為物件才有 funLog, 故併入診斷選項
-            mt_localeText: function() { return mountDyn(withDiag({ keys: ['a', 'b'], rows: rowsAB(), localeText: 'CANARY-MT-LT', showOverlayWhenFilteredEmpty: 'CANARY-MT-SO' })) },
-            mt_localeEntry: function() { return mountDyn(withDiag({ keys: ['a', 'b'], rows: rowsAB(), localeText: { noRowsToShow: 987654321, noRowsToShowFiltered: ['CANARY-MT-ARR'], filterOoo: 'CANARY-MT-OK' } })) },
+            //元件 prop opt 之選項(warnUseDefaultOpt): 須 opt.debug 為 true 才提示; 需 opt 為物件才有 funLog, 故併入診斷選項
+            mt_localeText: function() { return mountDyn(withDiag(dbg({ keys: ['a', 'b'], rows: rowsAB(), localeText: 'CANARY-MT-LT', showOverlayWhenFilteredEmpty: 'CANARY-MT-SO' }))) },
+            mt_localeEntry: function() { return mountDyn(withDiag(dbg({ keys: ['a', 'b'], rows: rowsAB(), localeText: { noRowsToShow: 987654321, noRowsToShowFiltered: ['CANARY-MT-ARR'], filterOoo: 'CANARY-MT-OK' } }))) },
+            mt_filterType: function() { return mountDyn(withDiag(dbg({ keys: ['a', 'b'], rows: rowsAB(), defHeadFilterType: 'CANARY-MT-FT', kpHeadFilterType: { a: 'CANARY-MT-KFT', b: 987654321 } }))) },
             //changeOpt 之固定詞彙站
             mt_optStr: function() { return mountDyn('CANARY-MT-OPTSTR') },
             mt_keysBad: function() { return mountDyn(withDiag({ keys: 'CANARY-MT-KEYS', rows: [] })) },

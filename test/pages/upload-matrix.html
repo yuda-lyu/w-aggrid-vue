@@ -107,6 +107,7 @@
             R_allBlank_replace: {},
             R_allBlank_append: { uploadMode: 'append' },
             R_dateCell: {},
+            R_dupHead: {},
             R_zeroFalse: { beforeUpload: hb(function() { return [{ make: 0, model: false, price: '' }] }) },
             R_inplaceNoReturn: { beforeUpload: hb(function(rs) { rs.forEach(function(r) { r.make = r.make + '!' }) }) },
             R_inplaceReturn: { beforeUpload: hb(function(rs) { rs.forEach(function(r) { r.make = r.make + '!' }); return rs }) },

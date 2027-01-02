@@ -15,10 +15,16 @@ let CANARIES = ['CANARY', '987654321']
 //wsemi 之 downloadExcelFileFromData 於寫檔器拒絕時, 未給 funLog 即預設自行 console.log 一則(固定詞彙加 { errType }); 本套件以本地 funLog 取回原生錯誤並只輸出本套件一則(R28 規則 5), 故任何情形下皆為 0 則
 let wsemiOut = (items) => items.filter((m) => typeof m.args[0] === 'string' && m.args[0].startsWith('[wsemi '))
 
-//W, 方法選項無效之提示(wsemi getOptReader, 須該次呼叫之 opt.debug 為 true): console 只有訊息 1 個引數; 交 funLog 者另有 { fn, reason, key }, 無細節
+//W, 選項無效之提示(wsemi getOptReader, 方法者須該次呼叫之 opt.debug 為 true, name 為空字串者屬元件 prop opt 而須其 debug 為 true): console 只有訊息 1 個引數; 交 funLog 者另有 { fn, reason, key }, 無細節
 let W = (name, key, must, def) => {
-    let msg = `[w-aggrid-vue ${name}] invalid opt.${key}: must be ${must}, using default ${def}`
-    return { debug: true, items: [[msg]], fl: [[msg, { fn: `w-aggrid-vue ${name}`, reason: 'invalid', key }]] }
+    let fn = name === '' ? 'w-aggrid-vue' : `w-aggrid-vue ${name}`
+    let msg = `[${fn}] invalid opt.${key}: must be ${must}, using default ${def}`
+    return { debug: true, items: [[msg]], fl: [[msg, { fn, reason: 'invalid', key }]] }
+}
+
+//WS, 一次引發數則者
+let WS = (...ws) => {
+    return { debug: true, items: ws.flatMap((w) => w.items), fl: ws.flatMap((w) => w.fl) }
 }
 
 //CASES: 案例 → { desc, items: 預設(未給 funLog、logDetail)時本套件之 console 輸出, 各項為 [label, safe(可省)]; detail: 交 funLog 之細節文字須含之字串(省略者該站無細節); noOpt: opt 本身無效、無法攜帶 funLog; debug: 該次呼叫須給 debug 才輸出; fl: 交 funLog 時之 [label, safe](省略者同 items) }
@@ -39,16 +45,15 @@ let CASES = {
     up_ind: { desc: 'uploadData parseSheetInd 為字串', ...W('uploadData', 'parseSheetInd', 'a non-negative integer', '0') },
     sk_opt: { desc: 'showKeys opt 為字串', items: [[`${P} showKeys: invalid opt, use default opt {}`, V('(string)')]], detail: ['CANARY-SK-OPT'] },
     sk_apply: { desc: 'showKeys applyOrder 為字串', ...W('showKeys', 'applyOrder', 'a boolean', 'true') },
-    //元件 prop opt 之選項(logUseDefaultOpt 2 站)
+    //元件 prop opt 之選項(warnUseDefaultOpt 5 站)
     mt_localeText: {
         desc: 'prop opt.localeText 與 showOverlayWhenFilteredEmpty 為字串',
-        items: [[`${P} opt.localeText is invalid, use default {}`, V('(string)')], [`${P} opt.showOverlayWhenFilteredEmpty is invalid, use default true`, V('(string)')]],
-        detail: ['CANARY-MT-LT', 'CANARY-MT-SO']
+        ...WS(W('', 'localeText', 'an object of strings', '{}'), W('', 'showOverlayWhenFilteredEmpty', 'a boolean', 'true')),
     },
-    mt_localeEntry: {
-        desc: 'prop opt.localeText 之值為數字與陣列(有效鍵不提示)',
-        items: [[`${P} opt.localeText[<key>] is invalid, use default text`, { localeKey: 'noRowsToShow', valueShape: '(number)' }], [`${P} opt.localeText[<key>] is invalid, use default text`, { localeKey: 'noRowsToShowFiltered', valueShape: '(array, length=1)' }]],
-        detail: ['987654321', 'CANARY-MT-ARR']
+    mt_localeEntry: { desc: 'prop opt.localeText 之值為數字與陣列(同一原因只提示一次, 有效鍵不提示)', ...W('', 'localeText[<key>]', 'a string', 'text') },
+    mt_filterType: {
+        desc: 'prop opt.defHeadFilterType 與 kpHeadFilterType 之值為字串與數字(同一原因只提示一次)',
+        ...WS(W('', 'defHeadFilterType', 'one of \'num\', \'text\', \'time\'', '\'num\''), W('', 'kpHeadFilterType[<key>]', 'one of \'num\', \'text\', \'time\'', 'opt.defHeadFilterType')),
     },
     //changeOpt 之固定詞彙站(4 站, 無細節)
     mt_optStr: { desc: 'prop opt 為字串(opt 本身無效, 無法攜帶 funLog)', items: [[`${P} opt is invalid, it must be an object with keys and rows, the table is not updated`]], noOpt: true },
@@ -168,7 +173,7 @@ describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', functi
 
     describe('opt.logDetail 為 true:console 改印遮罩後之細節(使用端自行開啟以還原除錯資訊)', function() {
         //逐站之細節函數由 funLog 組(F_)驗; 此處驗 console 路徑之代表(logUseDefault、錯誤類、貼上)
-        let reps = { dl_sheetName: ['CANARY/SHEET'], mt_localeEntry: ['987654321', 'CANARY-MT-ARR'], fit_throw: ['CANARY-FIT-ERR'], paste_throw: ['CANARY-EDIT a1'], write_fail: ['TypeError'], write_fileNul: ['invalid fileName'] }
+        let reps = { dl_sheetName: ['CANARY/SHEET'], fit_throw: ['CANARY-FIT-ERR'], paste_throw: ['CANARY-EDIT a1'], write_fail: ['TypeError'], write_fileNul: ['invalid fileName'] }
         for (let [name, ss] of Object.entries(reps)) {
             it(`L_${name} ${CASES[name].desc}:console 之引數為細節, 含 ${ss.join('、')}`, async function() {
                 let o = await run(name, '?ld=1')
@@ -189,11 +194,11 @@ describe('api-consoleNoValues:診斷輸出(console)不印資料值(R28)', functi
         }
     })
 
-    describe('方法選項無效之提示: 須該次呼叫之 opt.debug 為 true, 同一鍵同一原因於頁面載入期間只提示一次(R01)', function() {
+    describe('選項無效之提示: 須 opt.debug 為 true(方法者為該次呼叫之 opt), 同一鍵同一原因於頁面載入期間只提示一次(R01)', function() {
         let NS = NAMES.filter((n) => CASES[n].debug)
 
         it(`DB1 未給 debug: ${NS.length} 個站點皆不輸出, 方法照常執行`, async function() {
-            assert.strictEqual(NS.length, 9)
+            assert.strictEqual(NS.length, 12)
             ctx = await openPage(pageUrl('consoleNoValues.html') + '?dbg=0', { fpDist })
             let cap = captureConsole(ctx.page)
             for (let name of NS) {

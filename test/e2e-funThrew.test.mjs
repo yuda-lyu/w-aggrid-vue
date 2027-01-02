@@ -1,4 +1,4 @@
-//使用端函數拋錯或回傳不合約定之處置(規則帳本 R37): kpCellFormat 拋錯者該格顯示原值, kpRowStyle 拋錯者該列不套樣式, genRowsPinnTop 拋錯或回傳非陣列者視為沒有置頂列;
+//使用端函數拋錯或回傳不合約定之處置(規則帳本 R37): kpCellFormat 拋錯者該格顯示原值, kpRowStyle 拋錯者該列不套樣式, genRowsPinnTop、genRowsPinnBottom 拋錯或回傳非陣列者視為沒有該側之列;
 //表格其餘照常顯示, 各以 console error 提示一次並寫明選項名, 換 opt 後重新計次; 拋出之錯誤本身只經 logDetail、funLog 交出(R28)
 //使用者路徑: ①開宿主頁 mount.html ②看儲存格文字、列樣式與置頂置底列 ③宿主換 opt, 或真滑鼠雙擊儲存格編輯
 //受測之元件由 before 自現行 src 打包(test/tools/srcDist.mjs), 不依賴 dist/ 已重建
@@ -10,12 +10,15 @@ import { openMount, gridCells, waitCells, editCell, frames } from './tools/mount
 
 let tmp = useTmpDir('e2e-funThrew')
 
+//GEN, 置頂與置底列之產生函數
+let GEN = { top: 'genRowsPinnTop', bottom: 'genRowsPinnBottom' }
+
 //各選項之提示
 let MSG = {
     kpCellFormat: '[w-aggrid-vue] opt.kpCellFormat function threw, the raw value is shown',
     kpRowStyle: '[w-aggrid-vue] opt.kpRowStyle function threw, no style is applied to the row',
-    pinnThrew: '[w-aggrid-vue] opt.genRowsPinnTop function threw, no pinned top row is shown',
-    pinnReturn: '[w-aggrid-vue] opt.genRowsPinnTop must return an array, no pinned top row is shown',
+    pinnThrew: (kind) => `[w-aggrid-vue] opt.${GEN[kind]} function threw, no pinned ${kind} row is shown`,
+    pinnReturn: (kind) => `[w-aggrid-vue] opt.${GEN[kind]} must return an array, no pinned ${kind} row is shown`,
 }
 
 describe('e2e-funThrew:使用端函數拋錯時表格照常顯示(R37)', function() {
@@ -138,45 +141,49 @@ describe('e2e-funThrew:使用端函數拋錯時表格照常顯示(R37)', functio
         assert.deepEqual(ctx.pageErrors, [])
     })
 
-    it('FT4 genRowsPinnTop 拋錯或回傳非陣列: 沒有置頂列, 主表與置底列照常; 換為正常之函數後即有置頂列', async function() {
-        let cases = [
-            ['拋錯', () => {
-                throw new Error('secret-pinn')
-            }, `${MSG.pinnThrew} {errType: Error}`],
-            ['回傳物件', () => ({ a: 'secret-pinn' }), `${MSG.pinnReturn} {valueShape: (keys: a)}`],
-            ['回傳字串', () => 'secret-pinn', `${MSG.pinnReturn} {valueShape: (string)}`],
-            ['沒有回傳值', () => {}, `${MSG.pinnReturn} {valueShape: (undefined)}`],
-            ['async 函數且其後失敗', () => Promise.reject(new Error('secret-pinn')), `${MSG.pinnReturn} {valueShape: (promise)}`],
-        ]
-        for (let [name, f, msg] of cases) {
-            let cfg = `() => [{
-                id: 'g1',
-                opt: {
-                    keys: ['a', 'b'],
-                    defHeadFilterType: 'text',
-                    genRowsPinnTop: ${f.toString()},
-                    genRowsPinnBottom: (rows) => [{ a: 'B' + rows.length }],
-                    rows: [{ a: 'p1', b: 'x' }, { a: 'p2', b: 'y' }],
-                },
-            }]`
-            let page = await open({ toString: () => cfg })
-            await waitCells(page, 'g1', [['p1', 'x'], ['p2', 'y']])
-            await waitPinned(page, { top: [], bottom: ['B2'] })
-            await frames(page)
-            assert.deepEqual(errors(), [msg], name)
-            assert.deepEqual(ctx.pageErrors, [], name)
-            assert.ok(!JSON.stringify(ctx.logs).includes('secret-pinn'), name)
+    //置頂與置底各一案, 另一側為正常之函數
+    for (let [kind, other] of [['top', 'bottom'], ['bottom', 'top']]) {
+        let id = { top: 'FT4', bottom: 'FT7' }[kind]
+        it(`${id} ${GEN[kind]} 拋錯或回傳非陣列: 沒有該側之列, 主表與另一側照常; 換為正常之函數後即有該側之列`, async function() {
+            let cases = [
+                ['拋錯', () => {
+                    throw new Error('secret-pinn')
+                }, `${MSG.pinnThrew(kind)} {errType: Error}`],
+                ['回傳物件', () => ({ a: 'secret-pinn' }), `${MSG.pinnReturn(kind)} {valueShape: (keys: a)}`],
+                ['回傳字串', () => 'secret-pinn', `${MSG.pinnReturn(kind)} {valueShape: (string)}`],
+                ['沒有回傳值', () => {}, `${MSG.pinnReturn(kind)} {valueShape: (undefined)}`],
+                ['async 函數且其後失敗', () => Promise.reject(new Error('secret-pinn')), `${MSG.pinnReturn(kind)} {valueShape: (promise)}`],
+            ]
+            for (let [name, f, msg] of cases) {
+                let cfg = `() => [{
+                    id: 'g1',
+                    opt: {
+                        keys: ['a', 'b'],
+                        defHeadFilterType: 'text',
+                        ${GEN[kind]}: ${f.toString()},
+                        ${GEN[other]}: (rows) => [{ a: 'Q' + rows.length }],
+                        rows: [{ a: 'p1', b: 'x' }, { a: 'p2', b: 'y' }],
+                    },
+                }]`
+                let page = await open({ toString: () => cfg })
+                await waitCells(page, 'g1', [['p1', 'x'], ['p2', 'y']])
+                await waitPinned(page, { top: [], bottom: [], [other]: ['Q2'] })
+                await frames(page)
+                assert.deepEqual(errors(), [msg], name)
+                assert.deepEqual(ctx.pageErrors, [], name)
+                assert.ok(!JSON.stringify(ctx.logs).includes('secret-pinn'), name)
 
-            await page.evaluate(() => {
-                let g = window.__vm.gs[0]
-                g.opt = { ...g.opt, genRowsPinnTop: (rows) => [{ a: 'T' + rows.length }] }
-            })
-            await waitPinned(page, { top: ['T2'], bottom: ['B2'] })
-            assert.equal(errors().length, 1, name)
-            await ctx.close()
-        }
-        ctx = null
-    })
+                await page.evaluate((k) => {
+                    let g = window.__vm.gs[0]
+                    g.opt = { ...g.opt, [k]: (rows) => [{ a: 'P' + rows.length }] }
+                }, GEN[kind])
+                await waitPinned(page, { top: [], bottom: [], [kind]: ['P2'], [other]: ['Q2'] })
+                assert.equal(errors().length, 1, name)
+                await ctx.close()
+            }
+            ctx = null
+        })
+    }
 
     it('FT5 同一份 opt 之下捲動、重繪而反覆拋錯者只提示一次, 換 opt 後再提示一次', async function() {
         let page = await open(() => [{
@@ -221,20 +228,22 @@ describe('e2e-funThrew:使用端函數拋錯時表格照常顯示(R37)', functio
                     defHeadFilterType: 'text',
                     kpCellFormat: { a: bad('e-fmt') },
                     kpRowStyle: { a: bad('e-style') },
-                    genRowsPinnTop: bad('e-pinn'),
+                    genRowsPinnTop: bad('e-top'),
+                    genRowsPinnBottom: bad('e-bottom'),
                     funLog: (msg, safe, detail) => window.__fl.push([msg, JSON.stringify(safe), detail.message]),
                     rows: [{ a: 'p1' }],
                 },
             }]
         })
         await waitCells(page, 'g1', [['p1']])
-        await pollUntil('三則提示', async () => await page.evaluate(() => window.__fl.length) >= 3, { timeout: 10000, interval: 50 })
+        await pollUntil('四則提示', async () => await page.evaluate(() => window.__fl.length) >= 4, { timeout: 10000, interval: 50 })
         let fl = await page.evaluate(() => window.__fl)
-        assert.equal(fl.length, 3, JSON.stringify(fl))
+        assert.equal(fl.length, 4, JSON.stringify(fl))
         let exp = [
             [MSG.kpCellFormat, '{"colKey":"a","errType":"Error"}', 'e-fmt'],
             [MSG.kpRowStyle, '{"colKey":"a","errType":"Error"}', 'e-style'],
-            [MSG.pinnThrew, '{"errType":"Error"}', 'e-pinn'],
+            [MSG.pinnThrew('top'), '{"errType":"Error"}', 'e-top'],
+            [MSG.pinnThrew('bottom'), '{"errType":"Error"}', 'e-bottom'],
         ]
         for (let v of exp) {
             assert.deepEqual(fl.filter((u) => u[0] === v[0]), [v])

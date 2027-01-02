@@ -1,4 +1,4 @@
-//上傳 63 格(規則帳本 R01、R02、R04、R17), 含取消選檔
+//上傳 64 格(規則帳本 R01、R02、R04、R17), 含取消選檔
 //使用者路徑: ①開宿主頁(表格初始為 Toyota、Ford 兩列) ②點宿主頁之上傳鈕(真點擊, 瀏覽器須使用者啟動才開選檔視窗), 其處理函數以該案例之選項呼叫 uploadData
 //③選檔視窗開啟 ④選入該案例之 xlsx(或取消) ⑤看到表格被取代、附加或維持原樣, Promise 之結果與 console 提示 ⑥副作用: 表格數據(每案例新頁面, 無殘留)
 import { openPage, pageUrl, runUploadCase, assertUploadCase, writeXlsx, useTmpDir } from './tools/e2e-setup.mjs'
@@ -19,6 +19,8 @@ let mats = {
     noteOnly: [['make', 'model', 'price', null], [null, null, null, 'note']],
     allBlank: [['make', 'model', 'price'], ['', '', ''], ['', '', '']],
     dateCell: [['make', 'model', 'price'], ['BMW', new Date(Date.UTC(2024, 0, 2)), 66000]],
+    //同名欄: 第二個 make 讀為 make_1, 不在 opt.keys 內
+    dupHead: [['make', 'model', 'price', 'make'], ['BMW', 'Sedan', 66000, 'second']],
 }
 let files = {}
 
@@ -88,6 +90,7 @@ let cases = [
     ['R_allBlank_replace', 'allBlank', '全部列皆空字串:reject no data(R17)', rej({ msg: 'no data', err: /all rows are empty/ }, { calls: 0 })],
     ['R_allBlank_append', 'allBlank', '同上於附加模式(R17)', rej({ msg: 'no data', err: /all rows are empty/ }, { calls: 0 })],
     ['R_dateCell', 'dateCell', '日期儲存格:讀為 YYYY-MM-DDTHH:mm:ss.SSS(第 6 節已知限制 3)', ok(['BMW|2024-01-02T00:00:00.000|66000'], { calls: 0 })],
+    ['R_dupHead', 'dupHead', '檔內有同名欄:取第一欄之值(R17)', ok(BMW, { calls: 0 })],
     ['R_zeroFalse', 'ok', 'beforeUpload 回 0 與 false:視為有值而寫入(R17)', ok(['0|false|'], { calls: 1 })],
     ['R_inplaceNoReturn', 'ok', 'beforeUpload 就地改值但無 return:reject(R17)', rej({ msg: 'invalid beforeUpload return', err: /missing return/ }, { calls: 1 })],
     ['R_inplaceReturn', 'ok', 'beforeUpload 就地改值並回傳:寫入改後值(R17)', ok(['BMW!|Sedan|66000'], { calls: 1 })],
@@ -100,7 +103,7 @@ let cases = [
     ['W_wtable_hook_arrays', 'ok', '仿 w-table-vue 包裝而呼叫端 hook 回二維陣列:reject invalid beforeUpload return(R17)', rej({ msg: 'invalid beforeUpload return' }, { calls: 1 })],
 ]
 
-describe('e2e-upload-matrix:上傳 63 格', function() {
+describe('e2e-upload-matrix:上傳 64 格', function() {
     let ctx = null
 
     before(async function() {

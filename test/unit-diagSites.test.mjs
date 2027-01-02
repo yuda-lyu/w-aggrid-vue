@@ -126,14 +126,14 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.strictEqual(count(F, /\bdescInvalid\b/g), 0)
         assert.strictEqual(count(F, /function\s+\w*(mask|redact|brief|shape|sanitize)\w*\s*\(/gi), 0)
         //safeKeys 為本檔 safe 所用之全部鍵名
-        assert.ok(/const DIAG_CFG = \{ safeKeys: \['valueShape', 'localeKey', 'colKey'\] \}/.test(F))
+        assert.ok(/const DIAG_CFG = \{ safeKeys: \['valueShape', 'colKey'\] \}/.test(F))
     })
 
-    it('DS3 R28 站點全集: 經 diagOf 之 26 個輸出呼叫點為 logUseDefault 5、logUseDefaultOpt 5、logErr 8、logFixed 4、logFunThrew 3、logFunReturn 1, 且第一引數皆為元件實例 vo', function() {
+    it('DS3 R28 站點全集: 經 diagOf 之 21 個輸出呼叫點為 logUseDefault 5、logErr 8、logFixed 4、logFunThrew 3、logFunReturn 1, 且第一引數皆為元件實例 vo', function() {
         let calls = (name) => count(F, new RegExp(`\\b${name}\\(`, 'g')) - count(F, new RegExp(`function ${name}\\(`, 'g'))
         //withVo: 以 vo 為第一引數之呼叫點(函式定義之參數列亦為 (vo, ..., 扣除之)
         let withVo = (name) => count(F, new RegExp(`\\b${name}\\(vo, `, 'g')) - count(F, new RegExp(`function ${name}\\(vo, `, 'g'))
-        let expect = { logUseDefault: 5, logUseDefaultOpt: 5, logErr: 8, logFixed: 4, logFunThrew: 3, logFunReturn: 1 }
+        let expect = { logUseDefault: 5, logErr: 8, logFixed: 4, logFunThrew: 3, logFunReturn: 1 }
         for (let [name, n] of Object.entries(expect)) {
             assert.strictEqual(calls(name), n, `${name} 之呼叫點數`)
             assert.strictEqual(withVo(name), n, `${name} 之呼叫皆以 vo 為第一引數(opt 於輸出時才讀)`)
@@ -148,8 +148,6 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
     it('DS4 R28 label 為固定詞彙: 不內插使用者值; logUseDefault 之 safe 只有 valueShape(diag.shape), logErr 只經 diag.brief', function() {
         let u = F.match(/function logUseDefault\(vo, name, key, v, def\) \{([\s\S]*?)\n\}/)[1]
         assert.ok(/diag\(`\[w-aggrid-vue\] \$\{name\}: invalid \$\{key\}, use default \$\{key\} \$\{def\}`, \{ valueShape: diag\.shape\(v\) \}, \(\) => v\)/.test(u), u)
-        let uo = F.match(/function logUseDefaultOpt\(vo, key, v, def, extra\) \{([\s\S]*?)\n\}/)[1]
-        assert.ok(/valueShape: diag\.shape\(v\)/.test(uo) && /\(\) => v\)/.test(uo), uo)
         let e = F.match(/function logErr\(vo, label, err, extra\) \{([\s\S]*?)\n\}/)[1]
         assert.ok(/diag\.brief\(err\)/.test(e) && /\(\) => err\)/.test(e), e)
         //logFunThrew、logFunReturn: safe 同 logErr、logUseDefault, 另以 error 層級輸出且同一則只輸出一次
@@ -157,12 +155,12 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.ok(/isFirstFunIssue\(vo, label\)/.test(ft) && /diag\.brief\(err\)/.test(ft) && /\(\) => err, 'error'\)/.test(ft), ft)
         let fr = F.match(/function logFunReturn\(vo, label, v\) \{([\s\S]*?)\n\}/)[1]
         assert.ok(/isFirstFunIssue\(vo, label\)/.test(fr) && /valueShape: diag\.shape\(v\)/.test(fr) && /\(\) => v, 'error'\)/.test(fr), fr)
-        //logErr、logFixed、logFunThrew、logFunReturn 之 label(第 2 引數, 字串字面值)只可內插固定之代碼: name(方法名)、k(已移除之鍵名常數表之鍵)、slotName(同表之值); 不得內插錯誤、值或訊息
+        //logErr、logFixed、logFunThrew、logFunReturn 之 label(第 2 引數, 字串字面值)只可內插固定之代碼: name(方法名)、k(已移除之鍵名常數表之鍵)、slotName(同表之值)、name 與 kind(applyRowsPinn 之選項名與 top／bottom); 不得內插錯誤、值或訊息
         let labels = [...F.matchAll(/\b(logErr|logFixed|logFunThrew|logFunReturn)\(vo, (`[^`]*`|'[^']*')/g)].map((m) => m[2])
         assert.strictEqual(labels.length, 16, `logErr 8、logFixed 4、logFunThrew 3、logFunReturn 1 之 label 數: ${labels.length}`)
         for (let lb of labels) {
             for (let m of lb.matchAll(/\$\{([^}]*)\}/g)) {
-                assert.ok(['name', 'k', 'slotName'].includes(m[1].trim()), `label 內插了非固定代碼 \${${m[1]}}: ${lb}`)
+                assert.ok(['name', 'k', 'slotName', 'kind'].includes(m[1].trim()), `label 內插了非固定代碼 \${${m[1]}}: ${lb}`)
             }
         }
     })
@@ -180,7 +178,7 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
 
     it('DS7 dist 已依現行 src 建置(防止未重建而以舊 dist 測試): 含 R28 之 safe 鍵名與規則 5 之本地 funLog(取回原因者優先)', function() {
         let d = read('dist/w-aggrid-vue.umd.js')
-        for (let k of ['valueShape', 'localeKey', 'colKey', 'localeText[<key>]', 'opt.genRowsPinnTop must return an array', 'non-empty strings or finite numbers']) {
+        for (let k of ['valueShape', 'colKey', 'localeText[<key>]', 'genRowsPinnBottom', ' must return an array, no pinned ', 'showKeys: keys must be an array of non-empty strings or finite numbers', 'rowDrag']) {
             assert.ok(d.includes(k), `dist 缺 ${k}, 須 node toolg/gDistRollupComps.mjs`)
         }
         //規則 5: 區域變數名於壓縮後不保留(w-package-tools 1.1.41 起 dist 不再內嵌元件原始碼), 改以結構比對「有取回原因者以之為 err, 否則用 r.error」之三元式
@@ -233,6 +231,21 @@ describe('unit-diagSites:診斷輸出之站點全集鎖(R28)', function() {
         assert.deepStrictEqual(given, expect)
         let reads = [...F.matchAll(/\brd(?:\.enum)?\('(\w+)', /g)].map((m) => m[1])
         assert.deepStrictEqual(reads.sort(), Object.values(expect).flat().sort())
+    })
+
+    it('DS10 R01 元件 prop opt 之選項: 5 站皆經 warnUseDefaultOpt(只呼叫 genOptReader 之 warn, 依 opt.debug 提示), 鍵名與說明為固定詞彙', function() {
+        let m = F.match(/function warnUseDefaultOpt\(vo, key, desc, defDesc\) \{([\s\S]*?)\n\}/)
+        assert.strictEqual(m[1].trim(), 'genOptReader(vo, \'\', vo.opt, {}).warn(key, desc, defDesc)')
+        assert.strictEqual(count(F, /\bgenOptReader\(/g), 5, '定義 1 處、方法 3 處與 warnUseDefaultOpt 1 處')
+        let calls = [...F.matchAll(/^ +warnUseDefaultOpt\(vo, ('[^']*'), (.+)\)$/gm)].map((c) => [c[1], c[2]])
+        assert.deepStrictEqual(calls, [
+            ['\'defHeadFilterType\'', 'DESC_HEAD_FILTER_TYPE, `\'num\'`'],
+            ['\'kpHeadFilterType[<key>]\'', 'DESC_HEAD_FILTER_TYPE, \'opt.defHeadFilterType\''],
+            ['\'localeText[<key>]\'', '\'a string\', \'text\''],
+            ['\'localeText\'', '\'an object of strings\', \'{}\''],
+            ['\'showOverlayWhenFilteredEmpty\'', '\'a boolean\', \'true\''],
+        ])
+        assert.strictEqual(count(F, /\bwarnUseDefaultOpt\(/g), 6, '定義 1 處與上列 5 站')
     })
 
 })

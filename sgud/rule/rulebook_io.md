@@ -31,9 +31,9 @@
 | 2803 | downloadDisplayData | 已套 |
 | 2711 | getNowData(forEachNode,鍵為 vo.keys) | 範圍外:取全部列,非畫面欄序 |
 | 592 | HeaderSlotRenderer 數排序欄數 | 範圍外:只計數,與欄序無關 |
-| 1597 起 | pasteText(列序 forEachNodeAfterFilterAndSort;欄序 getAllGridColumns,略過隱藏欄與不可編輯儲存格〔逐儲存格 isCellEditable,見 R22〕;固定欄另分區、只貼固定欄;鍵盤貼上為 Ctrl+V 或 Cmd+V〔同時按 Alt 或 Shift 者維持原處置〕,`evPaste` 讀參數 `e`,且只採用事件路徑上最近之表格根元素為本元件者,頁面他處與儲存格內巢狀表格之貼上不寫 `vo.dataPasted`) | 已驗:一般、排序後、隱藏欄、不可編輯欄(e2e-pasteText PT1–PT4 真滑鼠單擊 + 真鍵盤 Ctrl+V;api-pasteText PA1–PA4 宿主呼叫公開方法之契約)、函數型 editable 與真鍵盤 Ctrl+V(e2e-pasteEditable PT5–PT18)、文字之解析與各列欄數(R30,e2e-pasteText PT19–PT27);貼上之發生處與 Cmd+V(e2e-pasteUploadSync PS1–PS4);**未驗**:固定欄之貼上規則 |
+| 1597 起 | pasteText(列序 forEachNodeAfterFilterAndSort;欄序 getAllGridColumns,略過隱藏欄與不可編輯儲存格〔逐儲存格 isCellEditable,見 R22〕;固定欄另分區、只貼固定欄;鍵盤貼上為 Ctrl+V 或 Cmd+V〔同時按 Alt 或 Shift 者維持原處置〕,`evPaste` 讀參數 `e`,且只採用事件路徑上最近之表格根元素為本元件者,頁面他處與儲存格內巢狀表格之貼上不寫 `vo.dataPasted`) | 已驗:一般、排序後、隱藏欄、不可編輯欄(e2e-pasteText PT1–PT4 真滑鼠單擊 + 真鍵盤 Ctrl+V;api-pasteText PA1–PA4 宿主呼叫公開方法之契約)、起點列 `showRowIndNow`(收非負整數或整數字串並先轉為數值,其餘不貼上;PA11、PA12)、函數型 editable 與真鍵盤 Ctrl+V(e2e-pasteEditable PT5–PT18)、文字之解析與各列欄數(R30,e2e-pasteText PT19–PT27);貼上之發生處與 Cmd+V(e2e-pasteUploadSync PS1–PS4);**未驗**:固定欄之貼上規則 |
 
-- **測試**:P_pinnedLeft_disp、P_pinnedLeft_raw、P_moved_disp、Q_sort_disp、Q_sort_raw、Q_filterall_disp、Q_filterall_raw、Q_pinnedRows_disp、Q_pinnedRows_raw、Q_filteredToZero_disp、H_addHidden、H_hiddenOnly、H_allHiddenAdd、D_hideViaHook、G_getDisplayData_pinned、G_getDisplayData_plain、G_keys_pinned、N_preReady_disp、N_preReady_raw、N_destroyed_raw、X3、K_displayExcludeHidden;pasteText PT1–PT4(e2e-pasteText)、PA1–PA4(api-pasteText).
+- **測試**:P_pinnedLeft_disp、P_pinnedLeft_raw、P_moved_disp、Q_sort_disp、Q_sort_raw、Q_filterall_disp、Q_filterall_raw、Q_pinnedRows_disp、Q_pinnedRows_raw、Q_filteredToZero_disp、H_addHidden、H_hiddenOnly、H_allHiddenAdd、D_hideViaHook、G_getDisplayData_pinned、G_getDisplayData_plain、G_keys_pinned、N_preReady_disp、N_preReady_raw、N_destroyed_raw、X3、K_displayExcludeHidden;pasteText PT1–PT4(e2e-pasteText)、PA1–PA4、PA11、PA12(api-pasteText).
 - **來源**:2026-10-06 下載複審 R1、R9、R14、R24.
 
 ### R14 下載之值:提取、格式化與正規化
@@ -52,12 +52,12 @@
 
 ### R15 三個下載掛鉤之回傳契約;最終二維陣列之 Excel 上限
 
-- **規則**:皆須同步回傳.回傳 Promise 時先 `.catch(() => {})` 接手其 rejection(避免未處理之 rejection),再拋 `<掛鉤名> must return synchronously, Promise is not supported`.
+- **規則**:皆須同步回傳.回傳 Promise 時先以 wsemi `pm2resolve(() => r)()` 接手其 rejection(避免未處理之 rejection),再拋 `<掛鉤名> must return synchronously, Promise is not supported`.
   - funGetKeysHook:陣列,元素為非空字串或有限之數字,不符者拋 `... must return an array of non-empty strings or finite numbers`;通過後另存快照.非有限之數字(Infinity)拒絕:wsemi `ltdtkeys2mat` 於各列略去該欄而表頭不略,其後各欄錯位.結果為空陣列時拋 `no downloadable keys`,不還原為全部欄位.
   - funGetLtdtHook:陣列,各列為非空物件(iseobj),錯誤訊息指出列索引;回傳 [] 合法(只輸出表頭).
   - funGetMatHook:二維陣列(外層為陣列且每列為陣列),至少一列非空.其儲存格值原樣交給寫檔器,套件不偵測、不轉換(同 R07 對呼叫端函數回傳值之裁示);寫檔器之轉換與失敗見第 6 節 #1、#10.
   - 無數據列時只輸出表頭 1 列,不得改(w-table-vue 以此提供表頭範本下載).
-  - **Excel 上限**:於 funGetMatHook 段之後(無掛鉤時亦然)以最終二維陣列檢查:含表頭超過 1048576 列拋 `too many rows, Excel allows at most 1048576 rows including the header row`;任一列超過 16384 欄拋 `too many columns, Excel allows at most 16384 columns, invalid row[i]`.只在此一處檢查,不另於 useKeys 階段檢查(keys 超過而 mat 掛鉤裁窄者為合法輸出).理由:hucre 寫檔時才逐格拒絕欄索引而無法回報;列數不拒絕,但產出之檔連本套件之 uploadData 都讀不回(hucre 讀檔器拒讀).
+  - **Excel 上限**:於 funGetMatHook 段之後(無掛鉤時亦然)以最終二維陣列檢查:含表頭超過 1048576 列拋 `too many rows, Excel allows at most 1048576 rows including the header row`;任一列超過 16384 欄拋 `too many columns, Excel allows at most 16384 columns, invalid row[i]`.只在此一處檢查,不另於 useKeys 階段檢查(keys 超過而 mat 掛鉤裁窄者為合法輸出).理由:寫檔器雖皆會拒絕(欄索引逐格拒絕;列數自 wsemi 1.9.137 所用之 hucre 1.4.0 起亦拒絕,原為接受),但寫檔為非同步,其錯誤只能寫於 console,下載方法已回傳二維陣列而呼叫端無從得知;於此同步檢查者才能拋錯且不產檔.
 - **單一擁有者**:downloadCore 內 `checkSync` 與各掛鉤之檢查段、上限檢查段.
 - **盤點**:`git grep -nE 'checkSync\(|throw newError' -- src/components/WAggridVue.vue`(13 筆:checkSync 呼叫 3、throw 10)
 - **站點**:三個掛鉤與上限檢查皆已套.
@@ -111,16 +111,17 @@
   1. 開窗前只做 opt 之同步處理(R01),不得 await、不得檢查元件狀態(瀏覽器之使用者啟動會逾時而不開窗).
   2. 選檔:取消 → `no file`(未呼叫 beforeUpload);wsemi reject(如檔案過大)→ `can not read file`.
   3. 讀檔:非 xlsx → `can not read excel`;分頁索引 ≥ 分頁數 → `can not get data from sheet`(err 為說明字串).
-  4. 套用 kpConvertKeysWhenUploadData 之鍵轉換.
+     同名表頭於讀檔時改名(wsemi 1.9.137 起):第一欄用原名,其後為 `<名>_1`、`<名>_2`(與其他表頭同名者序號續增),故 keys 含該名者取第一欄之值;原為後者覆蓋前者.
+  4. 套用 kpConvertKeysWhenUploadData 之鍵轉換;對照之值為 `null`、`undefined` 者該表頭名不轉換(R32 規則 9).
   5. beforeUpload:一律 `await`(同步陣列、Promise、thenable 皆可);回 undefined、非陣列、含非物件之列(`!isobj`,允許 {})→ `invalid beforeUpload return`(undefined 時 err 提示 missing return?,列錯誤指出索引).
   6. 寫入前檢查,須在 beforeUpload 之後(w-table-vue 之包裝於無有效數據時先 reject 其哨兵)、投影之前(投影後各列皆有 keys 之鍵,無從判斷原列有無值):0 列 → `no data`;無任一列有任一 keys 之值(`!isundefined(getRowValue(row, key))`,與 pickRowsByKeys 取值一致)→ `no matching keys`;全部列於 keys 之值皆為 ''、null、undefined → `no data`(0 與 false 為有值;個別空白列照寫).
-  7. pickRowsByKeys(R04)→ replace 或 append(append 重建既有列物件)→ `set(vo, 'opt.rows', rows)` → 同步 `vo.rows` 為同一陣列並 `await $nextTick()`(晚於 2.1.108;使完成後立即呼叫之 pasteText、downloadDisplayData、uploadData 皆以新列為準,opt 未經 Vue 響應式處理者亦同)→ resolve 該陣列(即 opt.rows);其間元件已銷毀者照常 resolve.
+  7. pickRowsByKeys(R04;讀取列之欄位值即拋錯者〔beforeUpload 所回傳之列以取值函數提供〕以該錯誤 reject,不寫入)→ replace 或 append(append 重建既有列物件)→ `set(vo, 'opt.rows', rows)` → 同步 `vo.rows` 為同一陣列並 `await $nextTick()`(晚於 2.1.108;使完成後立即呼叫之 pasteText、downloadDisplayData、uploadData 皆以新列為準,opt 未經 Vue 響應式處理者亦同)→ resolve 該陣列(即 opt.rows);其間元件已銷毀者照常 resolve.
   8. 不需表格(R19 刻意不套):元件銷毀後呼叫仍開窗、resolve 並寫入呼叫端之 opt.rows(與 downloadData 一致);開窗前不得加入表格狀態之檢查(違反第 1 步).
 - **單一擁有者**:uploadData.
-- **盤點**:`git grep -nE '^[^/]*(await |Promise\.reject\(|pickRowsByKeys\(rows|set\(vo, .opt\.rows)' -- src/components/WAggridVue.vue`,取 uploadData 範圍內之 16 筆核對順序:第一個 await 為選檔;11 個 reject 皆在 pickRowsByKeys 之前;寫入在最後.範圍外之命中(其他方法之 await、pasteText 之寫入)不屬本條.
+- **盤點**:`git grep -nE '^[^/]*(await |Promise\.reject\(|pickRowsByKeys\(rows|set\(vo, .opt\.rows)' -- src/components/WAggridVue.vue`,取 uploadData 範圍內之 18 筆核對順序:第一個 await 為選檔;12 個 reject 中 11 個在 pickRowsByKeys 之前,1 個緊接其後(取值拋錯);寫入在其後,末筆為寫入後之 `await $nextTick()`.範圍外之命中(其他方法之 await、pasteText 之寫入)不屬本條.
 - **站點**:uploadData,已套.
 - **多次呼叫**:前一次尚未選檔即再次呼叫者,各次獨立完成,依完成先後寫入(wsemi 1.9.132 之選檔函數各次用各自之元素);不加佇列.
-- **測試**:`test/e2e-upload-matrix.test.mjs`(上傳 63 格,含取消選檔 C_cancel)、`test/e2e-pasteUploadSync.test.mjs` 之 PS5～PS9(完成當下之同步)、PS10(前一次尚未選檔即再次呼叫)、`test/e2e-examples-upload.test.mjs`(官方範例 8 情境)、E17(銷毀後上傳).
+- **測試**:`test/e2e-upload-matrix.test.mjs`(上傳 64 格,含取消選檔 C_cancel、同名表頭 R_dupHead)、`test/unit-rowsFrom.test.mjs` 之 RU10(對照之空值)、RU11(取值拋錯)、`test/e2e-pasteUploadSync.test.mjs` 之 PS5～PS9(完成當下之同步)、PS10(前一次尚未選檔即再次呼叫)、`test/e2e-examples-upload.test.mjs`(官方範例 8 情境)、E17(銷毀後上傳).
 - **來源**:2026-10-06 上傳複審 Q1–Q4、Q8、R1–R4、R9–R11、R17、R18.
 
 ## 5. 範例與文件

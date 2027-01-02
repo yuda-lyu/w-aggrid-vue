@@ -72,11 +72,22 @@
 - **驗「退回欄 id」與「以文字查數值 key」兩條路徑者,欄 id 須與 key 之文字不同**:欄 id 恰等於該文字時,拿掉其中一條路徑仍由另一條補上而全綠(VF15 原為此,改回舊寫法才發現).
 - **單元測試於每案前 `getOptReader.resetWarned()`**:提示每行程一次,不重設者同一行程內第二次執行即紅,機械變異檢查之單一行程模式因此逐批作廢而退回逐行程(每項由毫秒級變為約 5 秒).
 
+### 2.15 對照表之空值、數值之 key、rowsChange 之成因(R32、R37、R38,2027-01-02 ag2116)
+
+- **ag-grid 之事件延後送達,但由誰接收於發出當下即排定**:`rowDataUpdated` 送達時,表格之狀態可能已是其後之動作所致,讀當下之 `vo.rows` 或旗標皆會誤判成因;於引發事件之呼叫前掛上監聽、呼叫後解除,則只收到該次者.連續換入兩次、貼上後隨即換入,皆須以此方式才分得開.
+- **`colDef.context` 之內容會使 ag-grid 印出警告**:要把原值帶在欄位定義上者,放 `cellRendererParams`.
+- **數值之 `field` 使整個表格無法建立**(ag-grid 於其上呼叫 `indexOf`),不是只壞該欄;NaN、布林、物件亦同,`null`、`undefined`、`''` 則照常建立而該欄空白.改前先逐型別實測,才知哪些屬本輪範圍.
+- **`null` 之表頭不是空白**:`headerName` 為 `null`、`undefined` 時 ag-grid 以欄名改寫為首字大寫之文字(`a` 為 `A`),與未給 `kpHead` 者不同;下載檔又另以空白輸出.驗空值須畫面與下載檔各看一次.
+- **改用共用函數之前,以讀取即拋錯、稀疏陣列、非陣列逐值對拍**:`pickRowsByKeys` 對讀取拋錯者給空字串(自寫者拋錯),對有空位之 `keys` 拋錯(自寫者視為 `undefined` 之欄).前者會使上傳把錯誤寫成空白資料,以其 `onError` 取回;後者於讀入 `keys` 時以 `Array.from` 補為 `undefined`.
+- **就地 `push` 於 `opt.rows` 不更新表格**:ag-grid 以參照比對列陣列.測試要造「換入數據」者一律換新陣列,否則改前改後皆不觸發而看不出差別.
+- **node 內 `$nextTick` 之回呼拋錯會使同一批其餘回呼不執行**,其後之 `await vm.$nextTick()` 永不完成,測試以逾時收場而看不到原錯誤;真瀏覽器內只記於 console.假表格缺 `ensureIndexVisible` 時,同一檔其後數案因此連帶逾時.成批逾時者先查回呼是否拋錯,不先加長時限.
+- **事件接線由單元案直接呼叫方法驗**:以元件之 `data`、`created` 與 `methods` 組成假實例(`unit-keyWiring`),不起瀏覽器即可逐站點驗 key、from 與呼叫次序,機械變異亦由此判殺;真瀏覽器之案仍驗觸發次數.
+
 ## 3. 相依套件之非顯而易見行為
 
 ### wsemi
 
-- **`isearr` 單元素特例**:長度為 1 且唯一元素為「空」(`{}`、`''`、`null`、`[]`)時回 false.所以 `ltdtmapping([{}], keys)` 回 `[]`(只有 1 列空物件時取代模式會清空整張表);`[[]]` 為 false 而 `[[],[]]` 為 true.不可拿 `isearr` 當「非空陣列」或二維判準.
+- **`isearr` 單元素特例**:長度為 1 且唯一元素為「空」(`{}`、`''`、`null`、`[]`)時回 false.`ltdtmapping([{}], keys)` 曾因此回 `[]`,wsemi 1.9.137 已改為 1 列(列數與輸入相同;但非物件之列得 `{}`,取值函數由類別定義者取得空白,故本套件用 `pickRowsByKeys`,見 R04);`[[]]` 為 false 而 `[[],[]]` 為 true.不可拿 `isearr` 當「非空陣列」或二維判準.
 - **`ltdtkeys2mat`**:任一列非物件(`null`、陣列、字串)即整批回 `[]`(不是只丟該列;2026-11-16 以 1.9.61 實測);`{}` 自 1.9.61 起為有效列(各欄給 `empty`,原判無效),本套件之下載列皆含 useKeys 全部之鍵故不受影響.`returnWithStateAndMsg` 對 `[]` 也回 error,不能用來區分「無數據」與「列無效」.
 - **`ltdtkeys2mat` 之值表示法**(1.9.61 起,2026-11-16 實測):`null` ⇒ `'null'`(本套件先轉空白,故不出現)、自有 `undefined` ⇒ `empty`、`NaN` ⇒ `'NaN'`、`±Infinity` ⇒ `'Infinity'`／`'-Infinity'`、Date ⇒ 不帶引號之 ISO 字串、函數 ⇒ `'null'`、BigInt ⇒ `String(v)`、物件與陣列 ⇒ 鍵排序後之 JSON;有限數字 `0` 仍為數字.1.9.60 以前為 NaN ⇒ `'null'`、Infinity ⇒ 空白、Date ⇒ 帶引號之 JSON(本庫 `V_types_raw`、`V_types_disp` 之期望曾記舊表示,wsemi 升版後轉紅,2026-11-16 改為新表示).**升 wsemi 後若下載檔內容之測試轉紅,先以 `node_modules/wsemi` 實測該函數對各型別之輸出,再判斷是期望過時或產品缺陷**;`ltdtkeysheads2mat` 不在本套件之下載路徑上(`downloadExcelFileFromData` 只在 `iseobj(data[0])` 為真時才走,本套件傳二維陣列,首列為陣列,`iseobj` 為 false).
 - **`cstr`**:非字串、非數值、非 Symbol、非 BigInt 一律回 `''`(Date 會變空字串).
@@ -87,7 +98,7 @@
 - **`downloadExcelFileFromData`** 寫檔器拒絕時以 resolve 回 `{ error }`;觸發下載(Blob、createObjectURL)或 Node 寫檔之例外則使 async 函數 reject,所以 `.then` 檢查 `{ error }` 與 `.catch` 兩者都要(2026-10-07 更正:原載「.catch 幾乎是死碼」不成立).分頁名不合法、欄數超限要到 hucre 寫檔時才失敗,所以要在呼叫前同步檢查.
 - **`isstr`／`isestr` 只收原始值**(wsemi 1.9.69 起,判斷函數一律只收原始值;1.9.68 以前以 `Object.prototype.toString` 判斷,`new String('x')` 亦為 true):包裝物件為 false.hucre 要求 `typeof === 'string'`,本套件仍以 typeof 判斷(兩者現已一致,不依賴 wsemi 之行為).wsemi `getExcelWorkbookFromData` 之 `sheetName` 以 `isestr` 守門,`new String(...)` 與 `5`、`{}`、`null` 同樣視為未給而用 `'data'`(2026-11-19 以 1.9.69 實測,修前放行至 hucre 才報錯).本套件原 `descInvalid` 以 `isstr`／`isnum` 決定提示中顯示原值或型態,故 `new String('boxed')` 於提示中由 `boxed` 變為 `[object String]`(升 wsemi 後以「包裝物件」字面盤點測試,會找到此類期望字串;2026-11-24 R28 起 `descInvalid` 已刪,提示只印 `diag.shape` 之形狀,包裝字串為 `(boxed)`).
 - **`domShowInputAndGetFilesU8Arrs`**:取消選檔以空陣列 resolve;檔案超過 1000 MB 以「索引→訊息」物件 reject;每次呼叫先移除前一個隱藏 input.
-- **讀檔器 `getDataFromExcelFileU8Arr`**:首列為表頭,空表頭之欄略過,重複表頭後者覆蓋前者,不 trim;整列皆 null 之列略過,含空字串儲存格之列保留;值預設讀成字串.**1.9.9 把日期讀成 `''`**(2026-08-17 改用 hucre 時之退化),**1.9.10 起讀為 `'YYYY-MM-DDTHH:mm:ss.SSS'`**(UTC 分量,與時區無關),日期表頭亦同.
+- **讀檔器 `getDataFromExcelFileU8Arr`**:首列為表頭,空表頭之欄略過,重複表頭自 1.9.137 起改名(第一欄用原名,其後為 `memo_1`、`memo_2`,與其他表頭同名者序號續增;原為後者覆蓋前者),不 trim;整列皆 null 之列略過,含空字串儲存格之列保留;值預設讀成字串.**1.9.9 把日期讀成 `''`**(2026-08-17 改用 hucre 時之退化),**1.9.10 起讀為 `'YYYY-MM-DDTHH:mm:ss.SSS'`**(UTC 分量,與時區無關),日期表頭亦同.
 - **寫檔器**以 Date 之 UTC 瞬間換算序號:在 +08:00 以本地午夜建立之 Date 會寫成前一天 16:00.
 
 ### hucre(wsemi 之 xlsx 讀寫器)
@@ -95,7 +106,7 @@
 - 儲存格值型別只有 `string | number | boolean | Date | null`;套日期格式之數值讀為 Date,其 UTC 分量即 Excel 畫面上之日期時間.
 - 分頁名規則在 `dist/_validate.mjs`(長度以 `name.length` 計 UTF-16 碼元至多 31、不含 `[ ] : * ? / \`、首尾非單引號、不可為 history).`downloadCore` 照抄此規則,**hucre 升版時要比對是否改變**(1.1.0→1.2.0 未變);逐項比對與現存之不一致見規則帳本 R16.
 - lodash `size` 對字串計 Unicode 碼位(16 個 😀 為 16),與 `.length`(32)不同;要與 hucre 之長度判準一致須用 `.length`(2026-10-06 實測).
-- **寫檔器逐格以 colToLetter 驗欄索引**(對象是最終二維陣列之每一列,不是 keys 數);**不檢查列數**,但讀檔器拒讀超過 1048576 列之檔(`MAX_ROW_INDEX` 只在讀檔器).百萬列之二維陣列可共用同一個列陣列,瀏覽器約 1 秒即產出,記憶體不是瓶頸(2026-10-07 複審實測推翻「無法實測」之推測).
+- **寫檔器逐格以 colToLetter 驗欄索引**(對象是最終二維陣列之每一列,不是 keys 數);列數自 1.4.0 起亦拒絕超過 1048576 列者(原不檢查,只有讀檔器拒讀);兩者皆於寫檔途中才拒絕,呼叫端已無從得知,故本套件於寫檔前自行檢查(R15).百萬列之二維陣列可共用同一個列陣列,瀏覽器約 1 秒即產出,記憶體不是瓶頸(2026-10-07 複審實測推翻「無法實測」之推測).
 - **一般物件會被當成 inline cell**(取 value、formula、style、richText…):`{ value: 'x' }` 寫成 'x'、帶 formula 者寫成公式(讀回空白)、style 非物件則寫檔拋 `Invalid value used as weak map key`;其餘物件、陣列、NaN 等寫成空白格;'#N/A' 等寫成 Excel 錯誤值、讀回仍為原字串.詳見規則帳本第 6 節 #10、#12.
 
 ### ag-grid community 31.3.4

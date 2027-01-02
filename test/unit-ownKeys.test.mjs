@@ -54,7 +54,7 @@ describe('unit-ownKeys:欄位 key 之查找(R32、R33、R36)', function() {
         assert.equal(code.split('import getRowValue from \'w-component-vue/src/js/getRowValue.mjs\'').length - 1, 1)
         assert.ok(!fs.existsSync(path.join(root, 'src', 'js', 'getRowValue.mjs')), 'src/js 不得有自寫之 getRowValue')
         assert.equal((code.match(/function getRowValue\(|let getRowValue =/g) || []).length, 0)
-        assert.equal((code.match(/\bgetRowValue\(/g) || []).length, 10, '站點數(規則帳本 R32)')
+        assert.equal((code.match(/\bgetRowValue\(/g) || []).length, 9, '站點數(規則帳本 R32)')
         //以替身取代該匯入, 確認元件碼之取值即其回傳值
         let calls = []
         let { component } = await loadVueScript([], {
@@ -139,8 +139,8 @@ describe('unit-ownKeys:欄位 key 之查找(R32、R33、R36)', function() {
     })
 
     //R33、R20、R06 接線: 過濾、排序、文字化皆用共用函數, 不自寫
-    it('UK8 過濾、auto 排序、文字化匯入 w-component-vue 之共用函數, src 無自寫者', function() {
-        for (let n of ['filterRowsByAll', 'autoComparator', 'cvCellText', 'getRowValue']) {
+    it('UK8 過濾、auto 排序、文字化、依 key 取列匯入 w-component-vue 之共用函數, src 無自寫者', function() {
+        for (let n of ['filterRowsByAll', 'autoComparator', 'cvCellText', 'getRowValue', 'pickRowsByKeys']) {
             assert.equal(code.split(`import ${n} from 'w-component-vue/src/js/${n}.mjs'`).length - 1, 1, n)
             assert.equal((code.match(new RegExp(`function ${n}\\(|let ${n} =`, 'g')) || []).length, 0, n)
         }

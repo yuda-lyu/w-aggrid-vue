@@ -19,7 +19,7 @@
     <script>
         Vue.component('w-aggrid-vue', window['w-aggrid-vue'])
 
-        //__vueErrs, 交給 Vue 全域錯誤處理(Vue.config.errorHandler)之錯誤紀錄(PN22、PN23 驗產生函數之拋錯原樣交給 Vue, 而非被元件自行捕捉後另行輸出);
+        //__vueErrs, 交給 Vue 全域錯誤處理(Vue.config.errorHandler)之錯誤紀錄(PN22、PN23 驗產生函數之拋錯由元件處置, 不交給 Vue);
         //  處理器記錄後原樣再拋: Vue 2.7 對「處理器拋回原錯誤」不重複記錄, 其後仍照常以 console.error 輸出一次, 故不改變其他案之 console 斷言
         window.__vueErrs = []
         Vue.config.errorHandler = function(err, vm, info) {

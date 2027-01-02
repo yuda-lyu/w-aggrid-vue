@@ -117,8 +117,10 @@
                 { id: 'r3', make: 'Porsche', model: 'Boxter', price: 72000 },
             ]
         }
+        //網址參數 dbg=1 者各表格之 opt.debug 為 true(無效選項始提示)
         let mk = function(ext) {
-            return Object.assign({ keys: keys, rows: rows(), kpHeadFilterType: ft, language: 'zh-tw' }, ext || {})
+            let dbg = new URLSearchParams(location.search).get('dbg') === '1' ? { debug: true } : {}
+            return Object.assign({ keys: keys, rows: rows(), kpHeadFilterType: ft, language: 'zh-tw' }, dbg, ext || {})
         }
 
         //o15: 仿 WTableEdit 之 useOpt 組法(WTableEdit.vue 之 useOpt: {...vo.opt, language, rows, keys,...} 之後, 對 cloneDeep(vo.opt) 之鍵逐一覆蓋, 但 keys、rows 等不覆蓋)

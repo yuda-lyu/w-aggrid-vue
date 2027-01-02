@@ -507,28 +507,26 @@ describe('e2e-overlay:空表與過濾 0 筆之覆蓋層、localeText', function(
         })
     })
 
-    describe('無效選項(R01:使用預設並於 console 提示)', function() {
+    describe('無效選項(R01:使用預設, opt.debug 為 true 時於 console 提示)', function() {
 
         it('OV23 localeText 非物件、showOverlayWhenFilteredEmpty 非布林值:提示並用預設(過濾 0 筆仍顯示內建過濾 0 筆文字)', async function() {
-            ctx = await open('o10')
+            ctx = await open('o10&dbg=1')
             const { page } = ctx
             const texts = ctx.logs.map((m) => m.text)
-            //R28: 預設只印固定詞彙與形狀, 不印使用者給之值('abc'、'no')
-            assert.ok(texts.includes('[w-aggrid-vue] opt.localeText is invalid, use default {} {valueShape: (string)}'), JSON.stringify(texts))
-            assert.ok(texts.includes('[w-aggrid-vue] opt.showOverlayWhenFilteredEmpty is invalid, use default true {valueShape: (string)}'), JSON.stringify(texts))
+            //R28: 只印固定詞彙, 不印使用者給之值('abc'、'no')
+            assert.ok(texts.includes('[w-aggrid-vue] invalid opt.localeText: must be an object of strings, using default {}'), JSON.stringify(texts))
+            assert.ok(texts.includes('[w-aggrid-vue] invalid opt.showOverlayWhenFilteredEmpty: must be a boolean, using default true'), JSON.stringify(texts))
             await typeIntoFloatingFilter(page, '#o10', 1, 'zzz')
             await waitOverlay(page, '#o10', T_FILTERED['zh-tw'])
             assertNoErrors(ctx)
         })
 
         it('OV24 localeText 內值非字串之鍵:略過並提示, 該鍵用內建; 有效鍵(含空字串)照用', async function() {
-            ctx = await open('o11')
+            ctx = await open('o11&dbg=1')
             const { page } = ctx
-            const texts = ctx.logs.map((m) => m.text)
-            //R28: 預設只印固定詞彙、字典鍵名(結構)與值之形狀, 不印值(123、['x'])
-            assert.ok(texts.includes('[w-aggrid-vue] opt.localeText[<key>] is invalid, use default text {localeKey: noRowsToShow, valueShape: (number)}'), JSON.stringify(texts))
-            assert.ok(texts.includes('[w-aggrid-vue] opt.localeText[<key>] is invalid, use default text {localeKey: noRowsToShowFiltered, valueShape: (array, length=1)}'), JSON.stringify(texts))
-            assert.ok(!texts.some((t) => t.includes('localeKey: filterOoo') || t.includes('localeKey: loadingOoo')), '有效鍵不應提示')
+            //R28: 只印固定詞彙, 不印值(123、['x']); 同一原因只提示一次
+            const texts = ctx.logs.map((m) => m.text).filter((t) => t.startsWith('[w-aggrid-vue'))
+            assert.deepStrictEqual(texts, ['[w-aggrid-vue] invalid opt.localeText[<key>]: must be a string, using default text'])
             //無效之 noRowsToShowFiltered 被略過 → 內建過濾 0 筆文字
             await typeIntoFloatingFilter(page, '#o11', 1, 'zzz')
             await waitOverlay(page, '#o11', T_FILTERED['zh-tw'])

@@ -26,7 +26,7 @@ A wrapper for ag-grid-vue.
 
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
-| WAggridVue | [opt], opt.keys, opt.rows, [opt.kpHead], [opt.defHeadMinWidth], [opt.defHeadMaxWidth], [opt.kpHeadWidth], [opt.defHeadAlignH], [opt.kpHeadAlignH], [opt.defHeadSort], [opt.kpHeadSort], [opt.defHeadSortMethod], [opt.kpHeadSortMethod], [opt.kpHeadFixLeft], [opt.defHeadFilter], [opt.kpHeadFilter], [opt.defHeadFilterType], [opt.kpHeadFilterType], [opt.defHeadDrag], [opt.kpHeadDrag], [opt.kpHeadCheckBox], [opt.kpHeadFocusHighlight], [opt.kpHeadHide], [opt.kpRowStyle], [opt.kpRowDrag], [opt.genRowsPinnTop], [opt.genRowsPinnBottom], [opt.kpColStyle], [opt.kpColSpan], [opt.defCellAlignH], [opt.kpCellAlignH], [opt.defCellEditable], [opt.kpCellEditable], [opt.kpCellFormat], [opt.kpConvertKeysWhenUploadData], [opt.rowsChange], [opt.rowClick], [opt.rowDbClick], [opt.rowChange], [opt.rowChecked], [opt.rowMouseEnter], [opt.rowMouseLeave], [opt.cellClick], [opt.cellDbClick], [opt.cellChange], [opt.cellMouseEnter], [opt.cellMouseLeave], [opt.filterChange], [opt.autoFitColumn], [opt.language], [opt.localeText], [opt.showOverlayWhenFilteredEmpty], [opt.logDetail], [opt.funLog], [height], [filterall] |  |
+| WAggridVue | [opt], opt.keys, opt.rows, [opt.kpHead], [opt.defHeadMinWidth], [opt.defHeadMaxWidth], [opt.kpHeadWidth], [opt.defHeadAlignH], [opt.kpHeadAlignH], [opt.defHeadSort], [opt.kpHeadSort], [opt.defHeadSortMethod], [opt.kpHeadSortMethod], [opt.kpHeadFixLeft], [opt.defHeadFilter], [opt.kpHeadFilter], [opt.defHeadFilterType], [opt.kpHeadFilterType], [opt.defHeadDrag], [opt.kpHeadDrag], [opt.kpHeadCheckBox], [opt.kpHeadFocusHighlight], [opt.kpHeadHide], [opt.kpRowStyle], [opt.kpRowDrag], [opt.genRowsPinnTop], [opt.genRowsPinnBottom], [opt.kpColStyle], [opt.kpColSpan], [opt.defCellAlignH], [opt.kpCellAlignH], [opt.defCellEditable], [opt.kpCellEditable], [opt.kpCellFormat], [opt.kpConvertKeysWhenUploadData], [opt.rowsChange], [opt.rowClick], [opt.rowDbClick], [opt.rowChange], [opt.rowChecked], [opt.rowMouseEnter], [opt.rowMouseLeave], [opt.cellClick], [opt.cellDbClick], [opt.cellChange], [opt.cellMouseEnter], [opt.cellMouseLeave], [opt.filterChange], [opt.autoFitColumn], [opt.language], [opt.localeText], [opt.showOverlayWhenFilteredEmpty], [opt.debug], [opt.logDetail], [opt.funLog], [height], [filterall] |  |
 
 <!-- wpt:api:end -->
 
@@ -91,7 +91,43 @@ export default {
 - 已有勾選而換成新的 `opt.rows` 陣列,或改變 `filterall` 時,勾選即清空,並以空陣列呼叫.該次呼叫晚於變更之更新:於其後之計時器內執行,`$nextTick` 時勾選已清空而尚未呼叫.
 - 只改變 `opt.keys`、隱藏欄或固定欄而 `opt.rows` 為同一陣列者,勾選保留,不呼叫.
 
+`opt.rowsChange(rows, { from })` 之 `from` 為引發該次觸發之動作:
+
+| `from` | 動作 |
+|---|---|
+| `'load'` | 使用端換入或改動數據(換 `opt`、換 `opt.rows`、經 `getApi()` 更新數據),或改變 `filterall` |
+| `'edit'` | 編輯儲存格 |
+| `'paste'` | 貼上(Ctrl+V、Cmd+V、`pasteText`) |
+| `'upload'` | `uploadData`(取代與附加) |
+| `'rowDrag'` | 列拖曳寫回 |
+
+- 各動作分別觸發而不合併:連續換入兩次者觸發兩次,換入與編輯相鄰者各以自己之 `from` 觸發.
+- `filterall` 有內容時,編輯或貼上 1 次觸發 2 次(第 2 次為重新過濾),兩次之 `from` 相同.
+- 編輯途中換入數據者,輸入之內容寫入已換掉之列,表格內之數據未因此改變,該次之 `from` 為 `'load'`.
+- 初次載入、切換欄位顯示、表頭過濾與排序不觸發.
+
+`opt.keys` 可含有限數值(例:`[1, 2, 'a']`):`opt` 之各對照表與各方法以數值或其文字給予皆可;各回呼、slot 與 `getDisplayDataKeys` 交出之 `key` 為 `opt.keys` 所給之原值.同時含 `1` 與 `'1'` 者視為重複之欄.
+
 ## Breaking changes
+
+版本晚於 2.1.110:
+
+- **`opt.rowsChange` 多給第 2 引數 `{ from }`**(見〈用法〉).觸發之次數與時機不變,只用第 1 引數者不受影響;把 `rowsChange` 直接指向收多個引數之函數者,請確認其第 2 引數.
+- **`opt.genRowsPinnBottom` 拋錯或回傳非陣列時視為沒有置底列**,表格其餘照常,以 `console.error` 寫明選項名提示一次,更換 `opt` 後重新計次,與 `opt.genRowsPinnTop` 相同.原本錯誤交由 Vue 之 `errorHandler`;要取得原錯誤者給 `opt.funLog`(第 3 個引數)或 `opt.logDetail: true`.
+- **`opt.kpHead`、`opt.kpHeadAlignH`、`opt.kpCellAlignH`、`opt.kpHeadSort`、`opt.kpConvertKeysWhenUploadData` 之值為 `null`、`undefined` 者等同未給**:
+
+  | 對照表 | 原本 | 現在 |
+  |---|---|---|
+  | `kpHead` | 畫面之表頭為首字大寫之欄名 | 該欄之 key,下載檔亦同 |
+  | `kpHeadAlignH`、`kpCellAlignH` | 靠左 | 採用 `defHeadAlignH`、`defCellAlignH` |
+  | `kpHeadSort` | 可排序,不依 `defHeadSort` | 採用 `defHeadSort` |
+  | `kpConvertKeysWhenUploadData` | 該欄之資料遺失 | 表頭名不轉換 |
+
+  要不可排序者請給 `false`.以 `null` 關閉功能之其他對照表(如 `kpHeadFilter`)不變.
+- **`opt` 之選項無效時,只在 `opt.debug` 為 `true` 時提示**:適用 `defHeadFilterType`、`kpHeadFilterType`、`localeText`、`showOverlayWhenFilteredEmpty`.字樣改為 `[w-aggrid-vue] invalid opt.<鍵>: must be <種類>, using default <預設>`,以 `console.warn` 輸出,同一鍵同一原因於頁面載入期間只提示一次;給 `opt.funLog` 者改由其接收,格式為 `(msg, { fn, reason, key })`.原本一律以 `console.log` 提示.採用之預設值不變.
+- **`pasteText` 之 `showRowIndNow`**:整數字串依其數值,`'2'` 由第 3 列起貼上(原寫入第 21、22 列).空字串、布林與負數不變更任何儲存格(原會寫入前幾列);要由首列起貼上者給 `0` 或不給.
+- **`opt.keys` 可含有限數值**:原本整個表格無法建立.`showKeys` 之 `keys` 亦同,原本拋錯;元素無效時之錯誤訊息改為 `[w-aggrid-vue] showKeys: keys must be an array of non-empty strings or finite numbers`,以訊息比對者請同步更新.
+- **上傳之檔案有同名表頭時取第一欄**:第二欄起讀為 `<表頭名>_1`、`<表頭名>_2`(wsemi 1.9.137 起).原本由後者覆蓋前者;要取後者請將 `<表頭名>_1` 列入 `opt.kpConvertKeysWhenUploadData`,或於 `beforeUpload` 處理.
 
 版本晚於 2.1.109:
 

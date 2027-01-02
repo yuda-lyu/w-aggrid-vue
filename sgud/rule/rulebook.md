@@ -17,7 +17,7 @@
 | R01 | 選項無效即預設;有給予時提示,方法各鍵之提示經 wsemi getOptReader,只在 opt.debug 為 true 時輸出 | 無(位置參數待裁示) |
 | R02 | 失敗訊號:下載同步拋 Error、上傳 reject { msg, err };呼叫端函數之錯誤原樣傳出 | 無 |
 | R03 | 訊息前綴 `[w-aggrid-vue] <方法名>: `(prop 為 `opt.<鍵>`) | 無 |
-| R04 | 資料列之投影只經 pickRowsByKeys,不以 wsemi isearr/ltdtmapping 判斷資料列之有無 | 無 |
+| R04 | 資料列之投影只經共用之 pickRowsByKeys(w-component-vue),不以 wsemi isearr 判斷資料列之有無 | 無 |
 | R05 | 共用契約之 JSDoc 只寫一處 | 無 |
 | R06 | 儲存格文字只經 cvCellText;valueFormatted 以 bCellFormat 門控 | 無 |
 | R07 | kpCellFormat 之作用範圍與簽名 | 無 |
@@ -50,7 +50,8 @@
 | R34 | 提示(cell-tooltip、head-tooltip)內容由各元素自己之監聽函數持有,不用全域名稱與行內事件屬性,元素回收即移除 | 無 |
 | R35 | showKeys 之結果於與欄位顯示無關之設定變更時保留,keys 或 kpHeadHide 內容改變時以新設定為準 | 無 |
 | R36 | 過濾器種類、欄寬、欄合併之有效值;排序 auto 用共用函數;銷毀時取消去抖動 | 無 |
-| R37 | 使用端函數拋錯或回傳不合約定時,只有所涉之格、列或置頂列改用替代結果,表格其餘照常;以 console error 各提示一次 | genRowsPinnBottom(照原樣傳出,待裁示) |
+| R37 | 使用端函數拋錯或回傳不合約定時,只有所涉之格、列或置頂置底列改用替代結果,表格其餘照常;以 console error 各提示一次 | 無 |
+| R38 | `rowsChange` 第 2 引數之 `from` 為引發該次觸發之動作,不於事件送達時依當下狀態或時間推定 | 無 |
 
 ## 分冊索引
 
@@ -62,7 +63,7 @@
 | `rulebook_diag.md` | console 一律經單一出口 diagOf | R28 |
 | `rulebook_display.md` | 儲存格文字、表頭與焦點框、過濾狀態、localeText、空表覆蓋層 | R06～R11、R20、R24、R25 |
 | `rulebook_layout.md` | 標頭與資料區之捲動位置、根節點 `state`、橫向捲軸占位 | R21、R26、R27 |
-| `rulebook_rows.md` | 寫回 opt.rows 保留全部欄位(列拖曳、貼上) | R23 |
+| `rulebook_rows.md` | 寫回 opt.rows 保留全部欄位(列拖曳、貼上);rowsChange 之來源 | R23、R38 |
 | `rulebook_editable.md` | 元件自寫之資料寫入路徑一律經 `isCellEditable`、貼上文字之解析與各列之欄數 | R22、R30 |
 | `rulebook_pinned.md` | 置頂／置底列於表內全部數據或產生函數改變時由單一函數重算 | R29 |
 | `rulebook_io.md` | 下載、上傳、範例即對外文件 | R12～R18、R31 |
@@ -76,14 +77,15 @@
 
 ### R01 選項無效即預設,有給予時於 console 提示
 
-- **規則**:公開方法之 `opt` 及其各鍵為額外傳入.未給予(null、undefined)時用預設且不提示;有給予但非指定之值或型態時亦用預設並提示,不拋錯、不 reject,**不印使用端給予之值**(R28).掛鉤類之鍵非函數時視為未給予.提示分兩類:
+- **規則**:公開方法之 `opt` 及其各鍵為額外傳入.未給予(null、undefined)時用預設且不提示;有給予但非指定之值或型態時亦用預設並提示,不拋錯、不 reject,**不印使用端給予之值**(R28).掛鉤類之鍵非函數時視為未給予.提示分三類:
   1. **方法之各鍵**(下表標[讀取器]之 11 鍵;晚於 2.1.109):以 `genOptReader(vo, 方法名, opt, 各鍵之值)` 產生之 `rd` 讀取(wsemi `getOptReader`),字樣為其格式 `[w-aggrid-vue <方法名>] invalid opt.<鍵>: must be <種類>, using default <預設>`.只在該次呼叫之 `opt.debug` 恰為 `true` 時輸出,交給該次之 `opt.funLog`,未給者交給元件之 `opt.funLog`,皆無者以 `console.warn` 輸出;同一鍵同一原因於頁面載入期間只提示一次.各鍵之值由呼叫端先取出(每鍵只讀一次),讀取即拋錯者原樣拋出,不視為未給予;`debug`、`funLog` 讀取拋錯者視為未給予.
   2. **其餘**(方法之 `opt` 本身 3 處、`sheetName`、`kpColumnFormat` 各鍵之值):呼叫 `logUseDefault(vo, 方法名, 鍵, 值, 預設)`,恆印出 `[w-aggrid-vue] <方法名>: invalid <鍵>, use default <鍵> <預設>` 與 `{ valueShape: '<形狀>' }`(形狀:`(string)`、`(number)`、`(boolean)`、`(array, length=N)`、`(keys: a,b)` 等,由 wsemi `getDiagShape` 產生);值只隨 `opt.logDetail`、`opt.funLog` 之細節交出.不改用讀取器之理由:`opt` 本身無效時無從攜帶 `debug`;`sheetName` 之判準為逐項抄寫之規則(R16);`kpColumnFormat` 之鍵為資料,非固定選項名.
+  3. **元件 prop `opt` 之選項**(`defHeadFilterType`、`kpHeadFilterType` 各鍵、`localeText` 及其各鍵、`showOverlayWhenFilteredEmpty`;晚於 2.1.110):呼叫 `warnUseDefaultOpt(vo, 鍵, 種類, 預設)`,即第 1 類讀取器之 `warn`,字樣為 `[w-aggrid-vue] invalid opt.<鍵>: must be <種類>, using default <預設>`(各鍵者鍵名固定寫 `<key>`,不印所給之鍵);只在元件之 `opt.debug` 恰為 `true` 時輸出,出口與去重同第 1 類.`opt`、`opt.keys`、`opt.rows` 本身無效與已移除鍵之說明不屬此類(表格因此不更新或該鍵無作用,恆印出).
 - **不適用**:資料內容之契約(掛鉤或 beforeUpload 之回傳值、無可寫入之列)不屬選項,依 R02、R15、R17 拋錯或 reject.
-- **單一擁有者**:F 模組層 `isGiven`、`genOptReader`(輸出由 wsemi `getOptReader` 執行)、`logUseDefault`(輸出經 R28 之 `diagOf`).
+- **單一擁有者**:F 模組層 `isGiven`、`genOptReader`(輸出由 wsemi `getOptReader` 執行)、`warnUseDefaultOpt`(經 `genOptReader`)、`logUseDefault`(輸出經 R28 之 `diagOf`).
 - **盤點**:
   - 帶 opt 之公開方法:`git grep -nE '^ {8}[A-Za-z]+: (async )?function\(.*opt' -- src/components/WAggridVue.vue`(4 筆:showKeys、downloadDisplayData、downloadData、uploadData)
-  - 提示站點:`git grep -n 'logUseDefault(' -- src/components/WAggridVue.vue`(6 筆:定義 1、downloadCore 3、showKeys 1、uploadData 1;元件 prop 另有 `logUseDefaultOpt(` 5 站,R28 之 `unit-diagSites` DS3 鎖定)、`git grep -nE '\brd(\.enum)?\(' -- src/components/WAggridVue.vue`(11 筆:downloadCore 7、uploadData 3、showKeys 1;`unit-diagSites` DS9 鎖定)、`git grep -n 'genOptReader(' -- src/components/WAggridVue.vue`(4 筆:定義 1、呼叫 3)
+  - 提示站點:`git grep -n 'logUseDefault(' -- src/components/WAggridVue.vue`(6 筆:定義 1、downloadCore 3、showKeys 1、uploadData 1;元件 prop 另有 `git grep -n 'warnUseDefaultOpt('` 6 筆:定義 1、呼叫 5,`unit-diagSites` DS10 鎖定)、`git grep -nE '\brd(\.enum)?\(' -- src/components/WAggridVue.vue`(11 筆:downloadCore 7、uploadData 3、showKeys 1;`unit-diagSites` DS9 鎖定)、`git grep -n 'genOptReader(' -- src/components/WAggridVue.vue`(6 筆:定義 1、方法 3、`warnUseDefaultOpt` 1、註解 1)
 - **站點**:
 
 | 方法 | 鍵 | 有效判準 | 預設 | 狀態 |
@@ -104,9 +106,10 @@
 | 〃 | opt.applyOrder | isbol | true | 已套[讀取器] |
 | 元件 prop opt(changeOpt) | opt 本身 | 非空物件(iseobj) | 不更新表格 | 已套(2026-10-07):未給予不提示;有給予而無效時印 `[w-aggrid-vue] opt is invalid, ...the table is not updated`(prop 為主設定,無預設可退,故「預設」為不更新) |
 | 〃 | keys、rows | isearr、isarr | 不更新表格 | 已套:印 `[w-aggrid-vue] opt.keys is invalid, ...`/`opt.rows is invalid, ...`(R03) |
-| setHeadFilter 之 type、key;fitColumns 之 bDebounce;pasteText 之 showRowIndNow/showColKeyNow | — | — | — | 範圍外:位置參數,非 opt;**待裁示**是否比照(setHeadFilter 之 type 誤植時 ag-grid 靜默改用預設、key 為物件或 null 時靜默結束,皆不拋原生錯誤) |
+| pasteText 之 showRowIndNow、showColKeyNow | 位置參數 | 非負整數(含其文字,`isp0int` 加 `useLimitSafe`,通過後 `cint` 才計算列號)、查得到之欄位 key(數值 key 亦可給其文字) | 第 0 列、第一欄(未給者);無效者不變更任何儲存格,不提示 | 已套(showRowIndNow 晚於 2.1.110;原數字字串以字串相接計算列號) |
+| setHeadFilter 之 type、key;fitColumns 之 bDebounce | — | — | — | 範圍外:位置參數,非 opt;**待裁示**是否比照(setHeadFilter 之 type 誤植時 ag-grid 靜默改用預設、key 為物件或 null 時靜默結束,皆不拋原生錯誤) |
 
-- **測試**:上傳 U9a、U9b、U9c、U9d、U10、U10a、U10b_noDebug、U11、U12、R_optString、R_optArray、R_modeEmpty、R_modeUpper、R_sheetIndTrue、R_sheetIndEmptyStr、R_sheetIndInfinity;下載 O_keysHookArray、O_hookFalse、O_useHeadStr、O_noDebug、O_optNull、S_sheet*、Fn_noExt、Fn_dot、Fn_xls、Fn_upper、W_wtable_raw、W_wtable_disp;showKeys SK6_str、SK6_zero、SK6_x(debug 為 true,提示)、SK6_noDebug、SK6_null、SK7、SK12_optNull(不提示)、SK12_optStr(提示);元件 prop O3、O4(提示)、O5(不提示);`test/unit-vueFuns.test.mjs`(各鍵之採用值與提示之出口、去重);`test/api-consoleNoValues.test.mjs` 之 DB1、DB2(不給 debug 皆不輸出、同因只一次).
+- **測試**:上傳 U9a、U9b、U9c、U9d、U10、U10a、U10b_noDebug、U11、U12、R_optString、R_optArray、R_modeEmpty、R_modeUpper、R_sheetIndTrue、R_sheetIndEmptyStr、R_sheetIndInfinity;下載 O_keysHookArray、O_hookFalse、O_useHeadStr、O_noDebug、O_optNull、S_sheet*、Fn_noExt、Fn_dot、Fn_xls、Fn_upper、W_wtable_raw、W_wtable_disp;showKeys SK6_str、SK6_zero、SK6_x(debug 為 true,提示)、SK6_noDebug、SK6_null、SK7、SK12_optNull(不提示)、SK12_optStr(提示);元件 prop O3、O4(提示)、O5(不提示);`test/unit-vueFuns.test.mjs`(各鍵之採用值與提示之出口、去重);`test/api-consoleNoValues.test.mjs` 之 DB1、DB2(不給 debug 皆不輸出、同因只一次);`test/api-localeText.test.mjs`、`test/e2e-overlay.test.mjs`(第 3 類之提示與不提示);`test/api-pasteText.test.mjs` 之 PA11、PA12(貼上起點列).
 - **來源**:使用者裁示 2026-10-06(先定於 uploadData,下載端隨後追認).取代原「無效選項拋錯或開窗前 reject」之決定.
 - **取捨**:uploadMode 誤植(如 'apend')會以 'replace' 清掉表格原有數據;使用者知悉後仍採此風格,以 console 提示為訊號.
 
@@ -119,7 +122,7 @@
   4. 呼叫端提供之函數於下載與上傳中(三個下載掛鉤、下載時之 kpCellFormat、beforeUpload)自身之錯誤原樣傳出,不包裝、不 try/catch(畫面顯示與過濾時呼叫者依 R37、R33);beforeUpload 之 reject 值保持同一參照(w-table-vue 以 `err === errNoEffData` 比對).
 - **單一擁有者**:downloadCore 內 `newError`;uploadData 內 `newErr`;表格不可用之錯誤為模組層 `getApiOrThrow`(R19).
 - **盤點**:
-  - 拋錯與 reject:`git grep -nE 'throw |Promise\.reject\(' -- src/components/WAggridVue.vue`(23 筆:throw 12、reject 11)
+  - 拋錯與 reject:`git grep -nE 'throw |Promise\.reject\(' -- src/components/WAggridVue.vue`(24 筆:throw 12、reject 12)
   - 呼叫端函數之呼叫點:`git grep -nE '(funGetKeysHook|funGetLtdtHook|funGetMatHook|funCellFormat|beforeUpload)\(' -- src/components/WAggridVue.vue`(7 筆:下載與上傳 5、畫面 1、filterall 1)
 - **站點**:
 
@@ -132,7 +135,7 @@
 | 347、353 | downloadCore | `funGetLtdtHook must return an array`、`... an array of non-empty objects, invalid row[i]` | 已套 |
 | 387、392 | downloadCore | `funGetMatHook must return a two-dimensional array`、`... at least one non-empty row` | 已套 |
 | 399、405 | downloadCore | `too many rows, Excel allows at most 1048576 rows including the header row`、`too many columns, Excel allows at most 16384 columns, invalid row[i]`(R15) | 已套(2026-10-07) |
-| 2481 | showKeys | `[w-aggrid-vue] showKeys: keys must be an array of non-empty strings`(keys 為必要資料,不改欄位狀態) | 已套(2026-10-07) |
+| 2481 | showKeys | `[w-aggrid-vue] showKeys: keys must be an array of non-empty strings or finite numbers`(keys 為必要資料,不改欄位狀態;晚於 2.1.110 起收有限數值) | 已套(2026-10-07) |
 | 2904 | uploadData | `can not read file`,err 為 wsemi 原錯誤物件 | 已套;err 刻意不加前綴(保留原物件) |
 | 2913 | uploadData | `no file`,err 為 `file selection was canceled` | 已套;err 刻意不加前綴(2026-09-24 起之既有值) |
 | 2927 | uploadData | `can not read excel`,err 為 wsemi 之錯誤字串 | 已套;err 刻意不加前綴(既有值) |
@@ -140,6 +143,7 @@
 | 2964、2967、2973 | uploadData | `invalid beforeUpload return` | 已套 |
 | 2985、3006 | uploadData | `no data` | 已套 |
 | 2995 | uploadData | `no matching keys` | 已套 |
+| — | uploadData | beforeUpload 所回傳之列,依鍵取列時讀取欄位值拋錯者以該錯誤 reject(規則 4;共用函數 `pickRowsByKeys` 本身改給空字串,以其 `onError` 取得錯誤) | 已套(晚於 2.1.110;`unit-rowsFrom` RU11) |
 | 304、328、344、384、2962 | 下載三掛鉤、下載之格式化函數、beforeUpload 之呼叫點 | 未以 try/catch 包住 | 已套 |
 | — | 畫面 valueFormatter、filterall 內呼叫格式化函數 | 由 ag-grid 呼叫或於過濾時呼叫 | 範圍外(R37、R33) |
 
@@ -154,8 +158,8 @@
 
 ### R03 訊息前綴
 
-- **規則**:套件產生之錯誤訊息與 console 提示以 `[w-aggrid-vue] <方法名>: ` 開頭(經 `getOptReader` 者為 `[w-aggrid-vue <方法名>] `,R01);元件 prop opt 之訊息(prop 無方法名)為 `[w-aggrid-vue] opt ...` 或 `[w-aggrid-vue] opt.<鍵> ...`(已移除鍵之警告、opt 與其 keys、rows 無效),使呼叫端只記錄錯誤內容時仍可辨識來源.內部方法(changeOpt)之名稱不出現在 prop 之訊息中.
-- **盤點**:錯誤見 R02;console:**2026-11-24 起元件碼不再直接呼叫 console**(R28):`git grep -nE '\bconsole\b' -- src/components` 去註解後為 0 筆(`unit-diagSites` DS1 鎖定);輸出站點改以其出口函數盤點:`git grep -nE '\b(logUseDefault|logUseDefaultOpt|logErr|logFixed|logFunThrew|logFunReturn)\(vo,' -- src/components/WAggridVue.vue`(32 筆:26 個呼叫點加 6 個函式定義,DS3 鎖定呼叫點數).下表之行號為 2026-10-07 之值已不適用,以函式名定位;訊息前綴與文字 2026-11-24 起依 R28(預設輸出為固定詞彙加安全摘要物件,見 R28 站點表)
+- **規則**:套件產生之錯誤訊息與 console 提示以 `[w-aggrid-vue] <方法名>: ` 開頭(經 `getOptReader` 者為 `[w-aggrid-vue <方法名>] `,元件 prop opt 之選項無方法名故為 `[w-aggrid-vue] `,R01);元件 prop opt 之訊息(prop 無方法名)為 `[w-aggrid-vue] opt ...` 或 `[w-aggrid-vue] opt.<鍵> ...`(已移除鍵之警告、opt 與其 keys、rows 無效),使呼叫端只記錄錯誤內容時仍可辨識來源.內部方法(changeOpt)之名稱不出現在 prop 之訊息中.
+- **盤點**:錯誤見 R02;console:**2026-11-24 起元件碼不再直接呼叫 console**(R28):`git grep -nE '\bconsole\b' -- src/components` 去註解後為 0 筆(`unit-diagSites` DS1 鎖定);輸出站點改以其出口函數盤點:`git grep -nE '\b(logUseDefault|logErr|logFixed|logFunThrew|logFunReturn)\(vo,' -- src/components/WAggridVue.vue`(26 筆:21 個呼叫點加 5 個函式定義,DS3 鎖定呼叫點數).下表之行號為 2026-10-07 之值已不適用,以函式名定位;訊息前綴與文字 2026-11-24 起依 R28(預設輸出為固定詞彙加安全摘要物件,見 R28 站點表)
 - **站點**(console):
 
 | 位置 | 狀態 |
@@ -175,16 +179,16 @@
 - **測試**:R01、R02 之訊息比對(log 與 err 皆含前綴);O1–O4(prop 之訊息);M_cellStyleBad(寫檔失敗之記錄).
 - **來源**:2026-10-06 下載複審 R18、上傳複審 R7;2026-10-07 規則帳本盤點缺陷之修正(三方複審).
 
-### R04 資料列之投影只經 pickRowsByKeys,不以 wsemi isearr/ltdtmapping 判斷資料列之有無
+### R04 資料列之投影只經共用之 pickRowsByKeys,不以 wsemi isearr 判斷資料列之有無
 
-- **規則**:wsemi `isearr` 對「長度 1 且唯一元素為空({}、''、null、undefined、[]、NaN,即 wsemi iser 之判準)」回 false,`ltdtmapping` 內部以之判斷,故 `ltdtmapping([{}], keys)` 回 `[]`,而 `ltdtmapping([{},{}], keys)` 回 2 列空白列(2026-10-06 以 wsemi 1.9.10 實測).依 keys 投影列一律用模組層 `pickRowsByKeys(rows, keys)`(keys 為空回 [],否則各列以 `getRowValue(row, key)`〔R32〕取值,undefined 為 '',寫入新列用 `setRowValue`,列數不變);判斷有無列、非空陣列、二維陣列一律用 `isarr`、`size`、`every(mat, isarr)`.呼叫其他內含 isearr 閘門之 wsemi 函數時,須說明其參數不會落入單一空元素之特例.rows 之元素須為物件;非物件之列經 pickRowsByKeys 各鍵為 ''.
-- **單一擁有者**:F 模組層 `pickRowsByKeys`.
+- **規則**:wsemi `isearr` 對「長度 1 且唯一元素為空({}、''、null、undefined、[]、NaN,即 wsemi iser 之判準)」回 false.依 keys 投影列一律用共用之 `pickRowsByKeys(rows, keys)`(`w-component-vue/src/js/pickRowsByKeys.mjs`,晚於 2.1.110;原為本套件自寫一份.keys 為空回 [],否則各列以 `getRowValue(row, key)`〔R32〕取值,undefined 為 '',寫為自有鍵,列數不變;keys 可含有限數值,結果之鍵為其文字);不用 wsemi `ltdtmapping`:其現行版對單一空物件之列數已不變,但只讀自有鍵(以類別提供取值函數之列取得空白),非物件之列得 `{}` 而非各鍵為 ''(2027-01-02 以 29 種輸入逐格對拍,wsemi 1.9.137).共用函數對讀取即拋錯之欄給 '',須保留錯誤者給 `onError`(uploadData,R02);判斷有無列、非空陣列、二維陣列一律用 `isarr`、`size`、`every(mat, isarr)`.呼叫其他內含 isearr 閘門之 wsemi 函數時,須說明其參數不會落入單一空元素之特例.rows 之元素須為物件;非物件之列經 pickRowsByKeys 各鍵為 ''.
+- **單一擁有者**:`w-component-vue/src/js/pickRowsByKeys.mjs`,本套件不自寫(`unit-ownKeys` UK8 守門).
 - **盤點**:`git grep -nE 'isearr\(|ltdtmapping\(|ltdtkeys2mat\(|binstr\(|arrHas\(|pickRowsByKeys\(' -- src/components/WAggridVue.vue`(11 筆;下表行號為 2026-10-07 之值,以函式名定位)
 - **站點**:
 
 | 行 | 位置 | 狀態 |
 |---|---|---|
-| 190 | pickRowsByKeys 定義 | 單一擁有者 |
+| — | triggerRowDragChange 交給回呼之 rows `pickRowsByKeys(map(rs, cloneDeep), keys)` | 已套 |
 | 2696 | getDisplayData `pickRowsByKeys(rs, keys)` | 已套(2026-10-07);全部欄位隱藏時 keys 為空而回 [] |
 | 2716 | getNowData `pickRowsByKeys(rs, vo.keys)` | 已套(2026-10-07);其內部呼叫端 agRowDragEnd、agRowDragLeave 之 rows 隨之正確 |
 | 3010 | uploadData `pickRowsByKeys(rows, keys)` | 已套;其前之 no data、no matching keys 檢查須在投影前(投影後各列皆有 keys 之鍵) |
@@ -212,7 +216,7 @@
   3. 內部延後執行之路徑(去抖動、resize、delay、事件回呼後之延續)以 `isGridAvailable` 判斷,不可用即靜默略過,不拋錯(無人可接)、不呼叫已銷毀之 api(會印 ag-grid 警告).
   4. 不需表格之方法(downloadData、uploadData、getGridOptions)不檢查;getApi 為存取器,原樣回傳.
 - **單一擁有者**:F 模組層 `isGridAvailable`、`getApiOrThrow`.
-- **盤點**:`git grep -nE 'getApiOrThrow\(|isGridAvailable\(|vo\.getApi\(\)' -- src/components/WAggridVue.vue`(2027-01-01 為 42 行:getApiOrThrow 13 行(定義 1、呼叫 12)、isGridAvailable 13 行(定義 1、呼叫 12)、vo.getApi() 18 行(其中 3 行為註解;2 行與 isGridAvailable 同行);2026-11-01 為 38 行;2026-10-07 為 30 行,其後新增之站點〔R21 標頭捲動、R22 貼上、R23 列拖曳、R25 覆蓋層、R26 finishFade〕皆在 getApiOrThrow 內、isGridAvailable 之引數,或為下表之刻意不套);命中之 `vo.getApi()` 須皆在 getApiOrThrow 內、isGridAvailable 之引數或註解,或為下表之刻意不套.
+- **盤點**:`git grep -nE 'getApiOrThrow\(|isGridAvailable\(|vo\.getApi\(\)' -- src/components/WAggridVue.vue`(2027-01-02 為 41 行:getApiOrThrow 13 行(定義 1、呼叫 12)、isGridAvailable 14 行(定義 1、呼叫 13)、vo.getApi() 16 行(其中 1 行為行尾註解;2 行與 isGridAvailable 同行);2026-11-01 為 38 行;2026-10-07 為 30 行,其後新增之站點〔R21 標頭捲動、R22 貼上、R23 列拖曳、R25 覆蓋層、R26 finishFade〕皆在 getApiOrThrow 內、isGridAvailable 之引數,或為下表之刻意不套);命中之 `vo.getApi()` 須皆在 getApiOrThrow 內、isGridAvailable 之引數或註解,或為下表之刻意不套.
 - **站點**:
 
 | 方法 | 處置 | 狀態 |
@@ -220,7 +224,7 @@
 | showKeys、getDisplayDataKeys、getDisplayData、getNowData、pasteText、downloadDisplayData | getApiOrThrow(同步拋錯) | 已套(2026-10-07;downloadDisplayData 原只判 null) |
 | getFilters、clearHeadFilterAll | getApiOrThrow(reject) | 已套(2026-10-07) |
 | setHeadFilter、clearHeadFilter | getApiOrThrow,await setColumnFilterModel 後再取一次 | 已套(2026-10-07) |
-| refresh(delay 後)、fitColumns 之 fit(去抖動、resize 後)、setRowsPinnTop、setRowsPinnBottom(呼叫端之產生函數與 cellChange 等回呼之後) | isGridAvailable 不成立即 return | 已套(2026-10-07) |
+| refresh(delay 後)、fitColumns 之 fit(去抖動、resize 後)、applyRowsPinn(置頂與置底共用;呼叫端之產生函數與 cellChange 等回呼之後)、bindRowsLoad(R38) | isGridAvailable 不成立即 return | 已套(2026-10-07) |
 | finishFade 之 `refreshCells({ force: true })`(淡入結束且尺寸穩定之去抖動後,R26;淡入期間呼叫端經 getApi 銷毀 ag-grid 者) | isGridAvailable 不成立即略過補繪,state 仍落定為 shown(FD10 守護:無銷毀後呼叫之 ag-grid 警告) | 已套(2026-11-01) |
 | triggerFilterChange | 見 R20 | 已套(2026-10-07) |
 | agCellKeyDown 之 `vo.getApi().stopEditing()`、agRowDragEnd 與 agRowDragLeave 之 `getNodeRows(vo.getApi())`(R23,於呼叫端回呼之前取得)、agRowSelect 之 params.api、HeaderSlotRenderer 之 params.api | 由 ag-grid 之事件或表頭元件呼叫,當下表格必在 | 刻意不套(HeaderSlotRenderer 之銷毀見 R08) |
@@ -242,10 +246,11 @@
 - **位置參數是否比照 R01**:setHeadFilter 之 type 誤植(如 'containz')時 ag-grid 靜默改用預設並套用;setHeadFilter、clearHeadFilter 之 key 為物件或 null 時靜默結束;皆不拋原生錯誤.type 之有效值依該欄過濾器類型(文字、數值、日期)而異,若比照須逐類型列出有效值.(2026-10-07 複審提出,本次維持現況)
 - **標準圖**:渲染類之格是否加 pixel 補強層(第 7.4 節),須使用者逐張審圖.
 - (已定案移出:選項讀取改用 wsemi `getOptReader` → 晚於 2.1.109 採用其字樣,見 R01.)
-- **置底產生函數拋錯是否比照置頂**:`genRowsPinnTop` 拋錯或回傳非陣列者視為沒有置頂列(R37),`genRowsPinnBottom` 仍照原樣傳出(R29 規則 5).裁定(2027-01-01):比照置頂,待做.
-- **對照表之值為 null、undefined 而顯示不合理者**:`kpHead`(表頭變為首字大寫之 key,下載為空)、`kpHeadAlignH` 與 `kpCellAlignH`(由置中變為靠左)、`kpHeadSort`(仍可排序,與 `kpHeadFilter` 給 null 即關閉不一致)、`kpConvertKeysWhenUploadData`(該欄之值不進入表格);裁定(2027-01-01):改為等同未給(w-smptable-vue 已如此),待做.逐項結果見 `rulebook_opt.md` R32.
-- **提示是否含錯誤原文**:R37 之三則提示依 R28 只印錯誤類別,原錯誤經 `opt.logDetail`、`opt.funLog` 交出;裁定(2027-01-01):維持不含,錯誤原文可能帶有使用端之資料.
-- **數值之欄位 key**:`opt.keys` 含數值者(如 `[1, 2, 'a']`)表格建立即失敗,沒有表頭與儲存格,console 為 `TypeError: field.indexOf is not a function`(ag-grid 只收字串之 `field`),其後 `showKeys` 等方法拋 `grid is not available`(2027-01-01 真瀏覽器實測,2.1.109 相同).裁定(2027-01-01):建立欄位時轉為文字,與 w-smptable-vue 一致,待做.
+- (已定案移出:置底產生函數拋錯比照置頂 → 晚於 2.1.110,R29 規則 5、R37.)
+- (已定案移出:對照表之值為 null、undefined 之處置 → 晚於 2.1.110,`kpHead` 等 5 個改為等同未給,R32 規則 9.)
+- **提示是否含錯誤原文**:R37 之三則提示依 R28 只印錯誤類別,原錯誤經 `opt.logDetail`、`opt.funLog` 交出;裁定(2027-01-01):維持不含,錯誤原文可能帶有使用端之資料.(已定案,現行即如此)
+- (已定案移出:數值之欄位 key → 晚於 2.1.110 照常顯示,R32 規則 10.)
+- **NaN、Infinity、布林、物件之欄位 key**:表格建立即失敗(ag-grid 只收字串之 `field`),沒有表頭與儲存格;null、undefined、空字串者表格照常而該欄之表頭與值皆空白(2027-01-02 真瀏覽器實測).未裁示,維持現況.
 - **帳本盤點之自動化**:以 unit 測試重跑各條盤點指令並斷言命中數與帳本相同(2026-10-07 複審提出);須先把命中數改為機器可讀,暫不採.
 - (已定案移出:元件銷毀後呼叫需 grid API 之方法 → R19,2026-10-07.)
 - (已定案移出:uploadData 是否需「略過不可編輯欄」之選項 → 維持不受 `kpCellEditable` 約束,JSDoc 已載,主控 2026-10-28 裁示.)

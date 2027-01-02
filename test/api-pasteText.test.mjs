@@ -65,8 +65,25 @@ describe('api-pasteText:公開方法 pasteText 之契約', function() {
         })
     }
 
+    //起點列為整數字串者同其數值(R13): 2×1 之文字自第 1 列貼上, 只寫入第 1 列(第 2 列超出表格)
+    for (let ri of [1, '1', '01']) {
+        it(`PA11_rowText 起點列為 ${JSON.stringify(ri)}:自第 1 列貼上`, async function() {
+            let { page } = ctx
+            await waitGridIdle(page, { scope: '#p1' })
+            await page.evaluate((ri) => window.__vm.$refs.p1.pasteText('x\ny', ri, 'a'), ri)
+            await waitColumnTexts(page, '#p1', 'a', ['a0', 'x'])
+            assert.deepStrictEqual(await page.evaluate(() => window.__vm.opt1.rows.map((r) => r.a)), ['a0', 'x'], '宿主之 opt.rows')
+            assertNoErrors(ctx)
+        })
+    }
+
     //沒有可寫入之儲存格: 不更新表格, 亦不把宿主剛換之 opt.rows 蓋回舊值
+    //起點列非非負整數者無對應之列, 同起點欄不存在(R13)
     let noWrites = [
+        ...[-1, '-1', 0.5, '0.5', '', ' ', true, false, 'x', NaN, Infinity, 1e20, [], [0], {}].map((ri) => {
+            let show = typeof ri === 'string' || typeof ri === 'object' ? JSON.stringify(ri) : String(ri)
+            return [`PA12_badRow(${show})`, `起點列為 ${show} `, 'x', ri, 'a']
+        }),
         ['PA5_emptyText', '文字為空', '', 0, 'a'],
         ['PA6_notString', '文字非字串', 123, 0, 'a'],
         ['PA7_readonly', '所對之儲存格皆不可編輯', 'x', 0, 'b'],

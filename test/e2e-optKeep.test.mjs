@@ -178,11 +178,13 @@ describe('e2e-optKeep:opt 變更與選項有效值(R35、R36)', function() {
     })
 
     //R36: 過濾器種類只有 num、text、time
-    it('KP4 過濾器種類為無效值者採預設並提示: 仍有可輸入之過濾框', async function() {
+    //提示只於 opt.debug 為 true 時輸出(R01), 採用之值不因 debug 而異
+    it('KP4 過濾器種類為無效值者採預設, 仍有可輸入之過濾框; 只於 opt.debug 為 true 時提示', async function() {
         let cases = [
-            ['defHeadFilterType 無效時為 num', () => [{ id: 'g1', opt: { keys: ['n', 't'], defHeadFilterType: 'set', rows: [{ n: 1, t: 'x' }, { n: 2, t: 'y' }] } }], 0, '2', [['2', 'y']], 'opt.defHeadFilterType is invalid'],
-            ['kpHeadFilterType 無效時採 defHeadFilterType', () => [{ id: 'g1', opt: { keys: ['n', 't'], defHeadFilterType: 'text', kpHeadFilterType: { n: 'num', t: 'set' }, rows: [{ n: 1, t: 'x' }, { n: 2, t: 'y' }] } }], 1, 'y', [['2', 'y']], 'opt.kpHeadFilterType[<key>] is invalid'],
-            ['kpHeadFilterType 未指定時採 defHeadFilterType', () => [{ id: 'g1', opt: { keys: ['n', 't'], defHeadFilterType: 'text', kpHeadFilterType: { n: 'num' }, rows: [{ n: 1, t: 'x' }, { n: 2, t: 'y' }] } }], 1, 'y', [['2', 'y']], null],
+            ['defHeadFilterType 無效時為 num', () => [{ id: 'g1', opt: { keys: ['n', 't'], debug: true, defHeadFilterType: 'set', rows: [{ n: 1, t: 'x' }, { n: 2, t: 'y' }] } }], 0, '2', [['2', 'y']], '[w-aggrid-vue] invalid opt.defHeadFilterType: '],
+            ['kpHeadFilterType 無效時採 defHeadFilterType', () => [{ id: 'g1', opt: { keys: ['n', 't'], debug: true, defHeadFilterType: 'text', kpHeadFilterType: { n: 'num', t: 'set' }, rows: [{ n: 1, t: 'x' }, { n: 2, t: 'y' }] } }], 1, 'y', [['2', 'y']], '[w-aggrid-vue] invalid opt.kpHeadFilterType[<key>]: '],
+            ['未給 debug 而兩者皆無效', () => [{ id: 'g1', opt: { keys: ['n', 't'], defHeadFilterType: 'set', kpHeadFilterType: { n: 'set' }, rows: [{ n: 1, t: 'x' }, { n: 2, t: 'y' }] } }], 0, '2', [['2', 'y']], null],
+            ['kpHeadFilterType 未指定時採 defHeadFilterType', () => [{ id: 'g1', opt: { keys: ['n', 't'], debug: true, defHeadFilterType: 'text', kpHeadFilterType: { n: 'num' }, rows: [{ n: 1, t: 'x' }, { n: 2, t: 'y' }] } }], 1, 'y', [['2', 'y']], null],
         ]
         for (let [name, cfg, n, text, exp, msg] of cases) {
             let page = await open(cfg)
@@ -190,7 +192,7 @@ describe('e2e-optKeep:opt 變更與選項有效值(R35、R36)', function() {
             await waitCells(page, 'g1', exp)
             let hits = ctx.logs.filter((l) => l.text.includes('FilterType'))
             if (msg) {
-                assert.ok(hits.length >= 1 && hits.every((l) => l.text.includes(msg)), `${name}: ${JSON.stringify(hits)}`)
+                assert.ok(hits.length === 1 && hits[0].text.startsWith(msg), `${name}: ${JSON.stringify(hits)}`)
             }
             else {
                 assert.deepEqual(hits, [], name)

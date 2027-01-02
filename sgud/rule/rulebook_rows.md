@@ -56,7 +56,7 @@
 - **單一擁有者**:F 模組層 `getNodeRows`(274);列拖曳之寫回只在 `triggerRowDragChange`(1314);列序合併之純函式只在 `mergeRowDragRows`(`src/components/mergeRowDragRows.mjs`);filterall 生效之單一判斷為 computed `hasFilterall`.
 - **盤點**:
   - 寫回站點:同 R22 之「寫入站點」指令(5 筆:1081 列拖曳〔已套,保留全欄〕、1846 pasteText〔已套,原列〕、3206 uploadData〔刻意依 keys 提取〕)
-  - 提取站點:`git grep -nE "pickRowsByKeys\(" -- src/components/WAggridVue.vue`(定義 1 + 回呼與公開方法用 getDisplayData、getNowData、uploadData;**不得**有任何 `set(vo, .opt\.rows., <提取結果>)` 之列拖曳或貼上路徑)
+  - 提取站點:`git grep -nE "pickRowsByKeys\(" -- src/components/WAggridVue.vue`(4 筆:列拖曳交給回呼之 rows、getDisplayData、getNowData、uploadData;函數為共用者,見 R04;**不得**有任何 `set(vo, .opt\.rows., <提取結果>)` 之列拖曳或貼上路徑)
   - 列拖曳取列:`git grep -nE "getNodeRows|rowsFull" -- src/components/WAggridVue.vue`(命中 11 行:定義 2、triggerRowDragChange 3、agRowDragEnd 3、agRowDragLeave 3)
 - **站點**:列拖曳之 End 路徑(放開時游標在表格內)與 Leave 路徑(放開前已移出表格,只觸發 rowDragLeave)共用 `triggerRowDragChange`,皆已套.
 - **測試**:`test/e2e-rowDrag.test.mjs`(宿主頁 `test/pages/rowDrag.html`)RD1–RD9 共 9 格,act 全為真滑鼠(按住 a 欄把手、分段移動、放開;RD5 另以真滑鼠單擊 b 欄):
@@ -76,3 +76,32 @@
   - **回呼內銷毀表格**:`rowsFull` 於呼叫端回呼之前取得,RD9 驗(宿主於 `rowDragEnd` 內 `getApi().destroy()` 後,`opt.rows` 仍依新序且保留全欄與原列物件;銷毀後 ag-grid 對已銷毀 api 印 warning 為既有限制 #16);變異 D4(回呼後才取列)令 RD9 紅.
   - **回呼引數可變性**:`rowDragEnd`、`rowDragLeave`、`rowDragChange` 收到之 `rows` 為副本(`getNowData()`),修改它**不再**影響寫回之 `opt.rows`(修前同一陣列物件隨後被寫入 `opt.rows`,宿主若曾在 `rowDragEnd` 內就地改動 `rows` 以改變最終列序,現已無效;屬未載於文件之偶然管道,JSDoc 現明載為副本);`row` 為 `node.data`(原列物件),修改它會改到 `opt.rows` 內之同一物件(修前 `opt.rows` 為提取後之新物件,改 `row` 不影響之).
 - **來源**:2026-10-28 agv-run02 報告遺留項(主控排程第 155 項),agv-run03.
+
+### R38 rowsChange 第 2 引數之 from 為引發該次觸發之動作
+
+- **規則**(晚於 2.1.110):
+  1. `opt.rowsChange(rows, { from })`:`from` 為固定字串,依引發該次觸發之動作給名;觸發之次數與時機不因此改變.只多給一個引數.
+
+     | from | 動作 |
+     |---|---|
+     | `'load'` | 使用端換入或改動數據:換整個 `opt`、換 `opt.rows`、filterall 生效中就地改動、經 `getApi()` 更新數據;`filterall` 改變而使顯示之列改變;編輯途中換入數據時,表格結束編輯所附帶之觸發(輸入寫入已換掉之列,表內數據未因此改變) |
+     | `'edit'` | 編輯儲存格(含置頂、置底列),含 filterall 生效中因該編輯而重新過濾者 |
+     | `'paste'` | 鍵盤貼上、`pasteText` |
+     | `'upload'` | `uploadData`(取代與附加) |
+     | `'rowDrag'` | 列拖曳寫回 |
+
+     切換欄位顯示(`showKeys`、`kpHeadHide`、`keys`)與只換回呼者不觸發.初次載入不觸發.
+  2. **判斷依動作,不以時間或送達時之狀態推定**:ag-grid 之 `rowDataUpdated` 延後送達,送達時之狀態可能已是其後之動作所致;但由誰接收於發出當下即排定.故於引發事件之呼叫前後掛上、解除同一事件之監聽函數(`bindRowsLoad`),該函數先於元件之 `agRowDataUpdated` 執行,交出其成因.
+  3. **同一更新週期內數個動作**:每個 ag-grid 事件依自身之成因各自交出(先貼上再換入者依序為 `paste`、`load`);合為一個載入事件者,以實際交給表格之列陣列由誰給予為準(貼上後又換入另一陣列者為 `load`).理由:使用端以 `from` 判斷表內數據是否為自己所給,列陣列由誰給予即為答案.
+  4. filterall 生效時編輯會再引發一次重新過濾之載入:以掛上監聽後有無新送達且未用過之編輯判斷為 `edit`,一次編輯只用一次.
+  5. 編輯事件以被改之列是否仍在表格內判斷:以最近一次已送達之載入(`rowsIn`)為準而不以 `vo.rows`,因編輯完成後隨即換入者其編輯事件先送達.
+  6. 判斷用之狀態(`vo.rowsFrom`)非響應式;各函數為模組層函數,不經 ref 外露.新增寫回 `vo.rows` 之途徑時,須於其後呼叫 `setRowsAct(vo, rows, from)` 並於上表加列.
+- **單一擁有者**:F 模組層 `initRowsFrom`、`bindRowsLoad`、`setRowsAct`、`watchRowsLoad`、`takeRowsLoad`、`takeCellEdit`.
+- **盤點**:
+  - 交出站點:`git grep -nE "vo\.rowsChange\(" -- src/components/WAggridVue.vue`(5 筆:`agRowDataUpdated`、`agCellChange` 各 1 個呼叫點,另 3 筆為註解)
+  - 寫回 `vo.rows` 之途徑:`git grep -nE "setRowsAct\(vo|from: 'paste'" -- src/components/WAggridVue.vue`(5 筆:定義 1、`triggerRowDragChange` 1、`pasteText` 2、`uploadData` 1)
+- **站點**:`agRowDataUpdated`(經 `takeRowsLoad`)、`agCellChange`(經 `takeCellEdit`):已套.
+- **對 w-table-vue**:其新增列、刪除列亦以換入列陣列為之,由 w-table-vue 改為 `'insert'`、`'delete'`(其帳本 R11).
+- **測試**:`test/e2e-rowsFrom.test.mjs` 之 RC1～RC15(真瀏覽器,逐一斷言 from 與觸發次數:連續換入兩次、換入後立即編輯、編輯後立即換入、編輯途中換入、切換欄位顯示、filterall 改變、貼上、上傳、列拖曳、經 getApi 更新);`test/unit-rowsFrom.test.mjs` 之 RU1～RU9(各函數之判斷);`test/unit-keyWiring.test.mjs` 之 KW2、KW14～KW18(各觸發站點之接線).
+- **未涵蓋**:使用端自行以 `getApi()` 呼叫 `applyTransaction` 者依 ag-grid 之事件,未另測.
+- **來源**:2027-01-02 ag2116(使用端須分辨換入數據與使用者修改).

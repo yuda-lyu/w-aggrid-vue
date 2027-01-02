@@ -49,6 +49,13 @@ let genApi = (cols, rows = []) => {
             api.updates.push(p)
         },
         refreshCells: () => {},
+        listeners: [],
+        addEventListener: (name, f) => {
+            api.listeners.push([name, f])
+        },
+        removeEventListener: (name, f) => {
+            api.listeners = api.listeners.filter((l) => l[0] !== name || l[1] !== f)
+        },
     }
     return api
 }
@@ -116,6 +123,7 @@ describe('unit-vueFuns:選項讀取與提示、使用端函數拋錯、showKeys�
             shownBase: null,
             funIssues: new Set(),
             pinnSnap: { top: null, bottom: null },
+            rowsFrom: { act: null, load: null, rowsIn: null, nEdit: 0, nEditUsed: 0, seen: { rows: null, mark: null } },
             api: null,
             getApi: () => vo.api,
             $nextTick: async () => {},
@@ -299,6 +307,7 @@ describe('unit-vueFuns:選項讀取與提示、使用端函數拋錯、showKeys�
             keys.push('d')
             kpHeadHide.d = true
             assert.deepEqual(base, { keys: ['a', 'c'], kpHeadHide: { c: true } }, '其後就地改動不影響')
+            assert.deepEqual(v.getShownBase(genVo({ opt: { keys: [1, 'a'], rows: [] } })).keys, ['1', 'a'], '數值 key 為其文字')
             for (let h of [undefined, null, {}, [], 'x', 5]) {
                 assert.deepEqual(v.getShownBase(genVo({ opt: { keys: ['a'], rows: [], kpHeadHide: h }, kpHeadHide: { a: true } })), { keys: ['a'], kpHeadHide: {} })
             }
@@ -476,45 +485,70 @@ describe('unit-vueFuns:選項讀取與提示、使用端函數拋錯、showKeys�
             assert.deepEqual(logs, [['error', '[w-aggrid-vue] opt.kpRowStyle function threw, no style is applied to the row', { colKey: 'b', errType: 'TypeError' }]])
         })
 
-        it('VF19 genRowsPinnTop: 拋錯或回傳非陣列者視為沒有置頂列, 兩種各說明一次; 回傳陣列者照用', async function() {
-            let api = genApi([])
-            let L1 = '[w-aggrid-vue] opt.genRowsPinnTop function threw, no pinned top row is shown'
-            let L2 = '[w-aggrid-vue] opt.genRowsPinnTop must return an array, no pinned top row is shown'
-            let vo = genVo({ api })
-            let set = (f) => {
-                api.options.pinnedTopRowData = 'before'
-                vo.genRowsPinnTop = f
-                vo.pinnSnap.top = null
-                methods.setRowsPinnTop.call(vo, [{ a: 1 }])
-                assert.equal(vo.pinnSnap.top, f, '已套用之函數照記, 不於下次更新反覆重算')
-                return api.options.pinnedTopRowData
-            }
-            let logs = await captureConsole(() => {
-                assert.deepEqual(set((rows) => [{ a: rows.length }]), [{ a: 1 }])
-                assert.deepEqual(set(() => errOf('CANARY')), [])
-                assert.deepEqual(set(() => errOf('CANARY')), [])
-                for (let r of [undefined, null, { a: 1 }, 'x', 5]) {
-                    assert.deepEqual(set(() => r), [], String(r))
+        //SIDES, 置頂與置底共用同一段處置, 各案兩側皆跑: [側, 選項名, 方法名, ag-grid 之選項名]
+        let SIDES = [['top', 'genRowsPinnTop', 'setRowsPinnTop', 'pinnedTopRowData'], ['bottom', 'genRowsPinnBottom', 'setRowsPinnBottom', 'pinnedBottomRowData']]
+
+        it('VF19 genRowsPinnTop、genRowsPinnBottom: 拋錯或回傳非陣列者視為沒有該側之列, 兩種各說明一次; 回傳陣列者照用; 另一側不受影響', async function() {
+            for (let [kind, name, method, optName] of SIDES) {
+                let api = genApi([])
+                let other = SIDES.find((x) => x[0] !== kind)
+                let L1 = `[w-aggrid-vue] opt.${name} function threw, no pinned ${kind} row is shown`
+                let L2 = `[w-aggrid-vue] opt.${name} must return an array, no pinned ${kind} row is shown`
+                let vo = genVo({ api })
+                let set = (f) => {
+                    api.options = { [optName]: 'before', [other[3]]: 'other' }
+                    vo[name] = f
+                    vo.pinnSnap = { top: null, bottom: null }
+                    methods[method].call(vo, [{ a: 1 }])
+                    assert.equal(vo.pinnSnap[kind], f, '已套用之函數照記, 不於下次更新反覆重算')
+                    assert.equal(vo.pinnSnap[other[0]], null, '另一側之快照不變')
+                    assert.equal(api.options[other[3]], 'other', '另一側之列不變')
+                    return api.options[optName]
                 }
-                assert.deepEqual(set(() => []), [])
-            })
-            assert.deepEqual(logs, [['error', L1, { errType: 'TypeError' }], ['error', L2, { valueShape: '(undefined)' }]])
-            //說明載明回傳值之形狀(逐次清除去重之紀錄)
-            for (let [r, s] of [[null, '(null)'], ['x', '(string)'], [5, '(number)']]) {
-                vo.funIssues.clear()
-                assert.deepEqual(await captureConsole(() => set(() => r)), [['error', L2, { valueShape: s }]])
+                let logs = await captureConsole(() => {
+                    assert.deepEqual(set((rows) => [{ a: rows.length }]), [{ a: 1 }])
+                    assert.deepEqual(set(() => errOf('CANARY')), [])
+                    assert.deepEqual(set(() => errOf('CANARY')), [])
+                    for (let r of [undefined, null, { a: 1 }, 'x', 5]) {
+                        assert.deepEqual(set(() => r), [], String(r))
+                    }
+                    assert.deepEqual(set(() => []), [])
+                })
+                assert.deepEqual(logs, [['error', L1, { errType: 'TypeError' }], ['error', L2, { valueShape: '(undefined)' }]])
+                //說明載明回傳值之形狀(逐次清除去重之紀錄)
+                for (let [r, s] of [[null, '(null)'], ['x', '(string)'], [5, '(number)']]) {
+                    vo.funIssues.clear()
+                    assert.deepEqual(await captureConsole(() => set(() => r)), [['error', L2, { valueShape: s }]])
+                }
+                //沒有產生函數者不處理
+                api.options = {}
+                vo[name] = null
+                methods[method].call(vo, [])
+                assert.deepEqual(api.options, {})
             }
         })
 
-        it('VF20 genRowsPinnTop 誤給 async 函數而失敗者, 不成為未處理之 rejection', async function() {
+        it('VF20 genRowsPinnTop、genRowsPinnBottom 誤給 async 函數而失敗者, 不成為未處理之 rejection; 執行中銷毀表格者不拋錯', async function() {
             let got = []
             let on = (err) => got.push(err)
             process.on('unhandledRejection', on)
             try {
-                let api = genApi([])
-                let vo = genVo({ api, genRowsPinnTop: async () => errOf('CANARY') })
-                await captureConsole(() => methods.setRowsPinnTop.call(vo, []))
-                assert.deepEqual(api.options.pinnedTopRowData, [])
+                for (let [kind, name, method, optName] of SIDES) {
+                    let api = genApi([])
+                    let vo = genVo({ api, [name]: async () => errOf('CANARY') })
+                    await captureConsole(() => methods[method].call(vo, []))
+                    assert.deepEqual(api.options[optName], [], name)
+                    //產生函數內銷毀表格
+                    api.options = {}
+                    vo.pinnSnap[kind] = null
+                    vo[name] = () => {
+                        vo.api = null
+                        return []
+                    }
+                    methods[method].call(vo, [])
+                    assert.deepEqual(api.options, {}, name)
+                    assert.equal(vo.pinnSnap[kind], null, name)
+                }
                 await new Promise((resolve) => setTimeout(resolve, 20))
             }
             finally {
@@ -578,10 +612,23 @@ describe('unit-vueFuns:選項讀取與提示、使用端函數拋錯、showKeys�
 
         it('VF26 created 所設之起始狀態: 尚無 showKeys 結果與過濾結果, 提示之紀錄為空且各實例獨立', async function() {
             let vos = [{}, {}]
-            vos.forEach((vo) => v.component.created.call(vo))
+            vos.forEach((vo) => {
+                let watches = []
+                v.component.created.call(Object.defineProperty(vo, '$watch', { value: (k) => watches.push(k) }))
+                assert.deepEqual(watches, ['filterRows'])
+            })
             for (let vo of vos) {
-                assert.deepEqual(vo, { pinnSnap: { seen: null, rows: null, list: [], top: null, bottom: null }, pinnDirty: false, shown: null, shownBase: null, funIssues: new Set(), filterLast: null })
+                assert.deepEqual(vo, {
+                    pinnSnap: { seen: null, rows: null, list: [], top: null, bottom: null },
+                    pinnDirty: false,
+                    shown: null,
+                    shownBase: null,
+                    funIssues: new Set(),
+                    filterLast: null,
+                    rowsFrom: { act: null, load: null, rowsIn: null, nEdit: 0, nEditUsed: 0, seen: { rows: null, mark: null } },
+                })
             }
+            assert.ok(vos[0].rowsFrom !== vos[1].rowsFrom && vos[0].rowsFrom.seen !== vos[1].rowsFrom.seen)
             let logs = await captureConsole(() => {
                 for (let vo of [vos[0], vos[0], vos[1]]) {
                     v.logFunThrew(vo, 'L1', new TypeError('CANARY'))
@@ -590,35 +637,42 @@ describe('unit-vueFuns:選項讀取與提示、使用端函數拋錯、showKeys�
             assert.deepEqual(logs, [['error', 'L1', { errType: 'TypeError' }], ['error', 'L1', { errType: 'TypeError' }]], '每個實例各一則')
         })
 
-        it('VF27 agReady: 產生置底列拋錯者錯誤照常傳出, 表格仍顯示並標為就緒', function() {
-            for (let bad of [false, true]) {
+        it('VF27 agReady: 置頂、置底產生函數拋錯者不影響其後之就緒動作(記快照、顯示、淡入監聽、標為就緒), 錯誤不往外傳(R29)', async function() {
+            for (let [kind, name] of [[null, null], ...SIDES]) {
                 let calls = []
-                let params = { api: {} }
+                let api = genApi([])
+                let params = { api }
                 let vo = genVo({
                     ag: null,
+                    api,
                     autoFitColumn: true,
                     opacity: 0,
                     state: 'showing',
                     isReady: false,
+                    rowsFrom: {},
+                    pinnSnap: { seen: null, rows: null, list: [], top: null, bottom: null },
+                    genRowsPinnTop: (rows) => [{ a: rows.length }],
+                    genRowsPinnBottom: (rows) => [{ a: rows.length }],
                     bindHeaderScrollSync: () => calls.push('bindHeaderScrollSync'),
                     fitColumns: (b) => calls.push(`fitColumns ${b}`),
                     watchFade: () => calls.push('watchFade'),
                     syncRowsPinn: (b) => {
                         calls.push(`syncRowsPinn ${b}`)
-                        return bad ? errOf('CANARY') : undefined
+                        return methods.syncRowsPinn.call(vo, b)
                     },
+                    setRowsPinnTop: (rows) => methods.setRowsPinnTop.call(vo, rows),
+                    setRowsPinnBottom: (rows) => methods.setRowsPinnBottom.call(vo, rows),
                 })
-                let run = () => methods.agReady.call(vo, params)
-                if (bad) {
-                    assert.throws(run, { name: 'TypeError', message: 'CANARY' })
+                if (name) {
+                    vo[name] = () => errOf('CANARY')
                 }
-                else {
-                    run()
-                }
+                let logs = await captureConsole(() => methods.agReady.call(vo, params))
+                assert.equal(logs.length, name ? 1 : 0, JSON.stringify(logs))
                 assert.ok(vo.ag === params)
-                assert.ok(vo.pinnSnap.seen === vo.rows)
+                assert.ok(vo.pinnSnap.seen === vo.rows && vo.pinnSnap.rows === vo.rows && vo.rowsFrom.rowsIn === vo.rows)
                 assert.deepEqual([vo.opacity, vo.isReady], [1, true])
                 assert.deepEqual(calls, ['bindHeaderScrollSync', 'fitColumns false', 'syncRowsPinn true', 'watchFade'])
+                assert.deepEqual(api.options, { pinnedTopRowData: kind === 'top' ? [] : [{ a: 1 }], pinnedBottomRowData: kind === 'bottom' ? [] : [{ a: 1 }] })
             }
         })
 

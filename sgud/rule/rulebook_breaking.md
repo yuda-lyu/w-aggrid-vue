@@ -91,3 +91,11 @@ npm 最新為 2.1.5(2026-10-06 查).版本欄為該提交時 package.json 之值
 | 晚於 2.1.109 | `filterall` 比對時讀取欄位值拋錯者該欄視為空文字並提示(原自有取值函數拋錯者整表不顯示,類別定義者沒有提示);適用範圍見 R33 規則 3 | 修正 | R33 |
 | 晚於 2.1.109 | 同一更新週期內先改 `keys` 或 `kpHeadHide` 再呼叫 `showKeys` 者,結果保留(原被其後之 changeOpt 還原) | 修正、可見行為 | R35 |
 | 晚於 2.1.109 | 列為字串者,`getNowData`、下載、過濾、列樣式所取之各欄為空(原可由索引與 `length` 取到字元與長度;畫面不變;陣列、數字、布林之列不變);取列值改用共用函數 | 可見行為 | R32 |
+| 晚於 2.1.110 | `opt.rowsChange` 多給第 2 引數 `{ from }`(`load`、`edit`、`paste`、`upload`、`rowDrag`);觸發之次數與時機不變 | 新增 | R38 |
+| 晚於 2.1.110 | `genRowsPinnBottom` 拋錯、回傳非陣列(含誤給 async)時視為沒有置底列,其餘照常,以 console.error 提示一次(原拋錯者交給 Vue 之錯誤處理並印出原錯誤,回傳物件或 Promise 者為 TypeError,回傳 undefined 者無提示) | 修正、可見行為 | R37、R29 |
+| 晚於 2.1.110 | `kpHead`、`kpHeadAlignH`、`kpCellAlignH`、`kpHeadSort`、`kpConvertKeysWhenUploadData` 之值為 `null`、`undefined` 者等同未給(原表頭由 ag-grid 自行改寫為首字大寫之欄名,對齊為靠左,`kpHeadSort` 為可排序而不依 `defHeadSort`,上傳之該欄遺失) | 修正、可見行為 | R32 |
+| 晚於 2.1.110 | `opt.keys` 可含有限數值(原整個表格無法建立);回呼、slot 交出之 `key` 為所給之原值 | 修正、新增 | R32 |
+| 晚於 2.1.110 | `showKeys` 之 `keys` 可含有限數值(原拋錯);元素無效之訊息改為 `... an array of non-empty strings or finite numbers` | 破壞性(訊息) | R32、R02 |
+| 晚於 2.1.110 | `opt` 之 `defHeadFilterType`、`kpHeadFilterType`、`localeText`、`showOverlayWhenFilteredEmpty` 無效時,只在 `opt.debug` 為 `true` 時提示,改以 console.warn 輸出,字樣為 `[w-aggrid-vue] invalid opt.<鍵>: must be ..., using default ...`(原一律以 console.log 提示);採用之值不變 | 破壞性(提示) | R01、R24、R36 |
+| 晚於 2.1.110 | `pasteText` 之 `showRowIndNow`:整數字串依其數值(原 `'2'` 寫入第 20、21 列);`''`、布林、負數不貼上(原寫入第 0、1 列或第 1、2 列,-1 者由第 2 列文字寫入第 0 列) | 修正、破壞性 | R13 |
+| 晚於 2.1.110 | 相依 wsemi 1.9.137:上傳檔案之同名表頭改為第一欄用原名、其後加序號(原後者覆蓋前者),故取第一欄之值 | 可見行為(相依) | R17 |
